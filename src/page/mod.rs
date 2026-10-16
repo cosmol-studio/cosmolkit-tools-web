@@ -6,10 +6,24 @@ mod ecosystem;
 mod format_converter;
 mod home;
 mod inchi;
+mod molecular_io;
 mod molecular_properties;
 mod smiles_canonicalizer;
 mod smiles_to_svg;
 mod tools;
+
+pub(crate) fn cosmolkit_display_version() -> &'static str {
+    cosmolkit::version().split(['-', '+']).next().unwrap()
+}
+
+#[cfg(test)]
+mod version_tests {
+    #[test]
+    fn public_version_omits_release_candidate_suffix() {
+        assert_eq!(super::cosmolkit_display_version(), "0.5.1");
+        assert_eq!(cosmolkit::version(), "0.5.1-rc.3");
+    }
+}
 
 pub(crate) use blog::{
     Blog, RustCheminformatics, RustCheminformaticsSourcePorting,

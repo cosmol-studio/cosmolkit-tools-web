@@ -60,7 +60,7 @@ fn svg_data_url(svg: &str) -> String {
 pub fn CheckPains() -> Element {
     let mut smiles = use_signal(|| DEFAULT_SMILES.to_string());
     let mut preview = use_signal(|| preview_smiles(DEFAULT_SMILES));
-    let cosmolkit_version = cosmolkit::version();
+    let cosmolkit_version = super::cosmolkit_display_version();
 
     rsx! {
         Seo {

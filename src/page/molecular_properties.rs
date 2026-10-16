@@ -1,7 +1,4 @@
-use cosmolkit::{
-    Molecule, NumRotatableBondsOptions, calc_crippen_descriptors, calc_exact_mol_wt,
-    calc_mol_formula, calc_mol_wt, calc_num_hba, calc_num_hbd, calc_num_rotatable_bonds, calc_tpsa,
-};
+use cosmolkit::{Molecule, RotatableBondsOptions};
 use dioxus::prelude::*;
 
 use crate::component::{MdiIcon, Seo, ToastManager, icon::MDI_OPEN_IN_NEW};
@@ -15,23 +12,21 @@ const EXAMPLES: [(&str, &str); 4] = [
     ("Ibuprofen", "CC(C)Cc1ccc(cc1)[C@@H](C)C(=O)O"),
 ];
 const PYTHON_CODE: &str = r#"from cosmolkit import (
-    Molecule, calc_crippen_descriptors, calc_exact_mol_wt,
-    calc_mol_formula, calc_mol_wt, calc_num_hba, calc_num_hbd,
-    calc_num_rotatable_bonds, calc_tpsa,
+    Molecule, RotatableBondsOptions,
 )
 
 mol = Molecule.from_smiles("CCO")
-logp, _ = calc_crippen_descriptors(mol)
+logp = mol.crippen_descriptors().logp
 
 properties = {
-    "formula": calc_mol_formula(mol),
-    "molecular_weight": calc_mol_wt(mol),
-    "exact_mass": calc_exact_mol_wt(mol),
-    "heavy_atoms": sum(a.atomic_num() != 1 for a in mol.atoms()),
-    "hbd": calc_num_hbd(mol),
-    "hba": calc_num_hba(mol),
-    "tpsa": calc_tpsa(mol),
-    "rotatable_bonds": calc_num_rotatable_bonds(mol, mode="strict"),
+    "formula": mol.molecular_formula(),
+    "molecular_weight": mol.molecular_weight(),
+    "exact_mass": mol.exact_molecular_weight(),
+    "heavy_atoms": mol.num_heavy_atoms(),
+    "hbd": mol.num_hbd(),
+    "hba": mol.num_hba(),
+    "tpsa": mol.tpsa(),
+    "rotatable_bonds": mol.num_rotatable_bonds_with_params(RotatableBondsOptions.Strict),
     "logp": logp,
     "formal_charge": sum(a.formal_charge() for a in mol.atoms()),
 }
@@ -83,29 +78,39 @@ fn calculate(input: &str) -> Result<PropertyResult, String> {
     let molecule = Molecule::from_smiles(smiles)
         .map_err(|error| format!("Could not parse this SMILES: {error}"))?;
     let descriptor_error = |name: &str, error| format!("Could not calculate {name}: {error}");
-    let crippen = calc_crippen_descriptors(&molecule, true, false)
+    let crippen = molecule
+        .crippen_descriptors_with_params(true, false)
         .map_err(|error| descriptor_error("logP", error))?;
     let svg = molecule
         .to_svg(640, 420)
         .map_err(|error| format!("Could not draw this molecule: {error}"))?;
 
     Ok(PropertyResult {
-        formula: calc_mol_formula(&molecule, false, true)
+        formula: molecule
+            .molecular_formula_with_params(false, true)
             .map_err(|error| descriptor_error("molecular formula", error))?,
-        molecular_weight: calc_mol_wt(&molecule, false)
+        molecular_weight: molecule
+            .molecular_weight()
             .map_err(|error| descriptor_error("molecular weight", error))?,
-        exact_mass: calc_exact_mol_wt(&molecule, false)
+        exact_mass: molecule
+            .exact_molecular_weight()
             .map_err(|error| descriptor_error("exact mass", error))?,
         heavy_atoms: molecule
             .atoms()
             .iter()
             .filter(|atom| atom.atomic_number() != 1)
             .count(),
-        hbd: calc_num_hbd(&molecule).map_err(|error| descriptor_error("HBD", error))?,
-        hba: calc_num_hba(&molecule).map_err(|error| descriptor_error("HBA", error))?,
-        tpsa: calc_tpsa(&molecule, false, false)
+        hbd: molecule
+            .num_hbd()
+            .map_err(|error| descriptor_error("HBD", error))?,
+        hba: molecule
+            .num_hba()
+            .map_err(|error| descriptor_error("HBA", error))?,
+        tpsa: molecule
+            .tpsa_with_params(false, false)
             .map_err(|error| descriptor_error("TPSA", error))?,
-        rotatable_bonds: calc_num_rotatable_bonds(&molecule, NumRotatableBondsOptions::Strict)
+        rotatable_bonds: molecule
+            .num_rotatable_bonds_with_params(&RotatableBondsOptions::Strict)
             .map_err(|error| descriptor_error("rotatable bonds", error))?,
         logp: crippen.logp,
         formal_charge: molecule
@@ -114,8 +119,9 @@ fn calculate(input: &str) -> Result<PropertyResult, String> {
             .map(|atom| i32::from(atom.formal_charge()))
             .sum(),
         canonical_smiles: molecule
-            .to_smiles(true)
-            .map_err(|error| format!("Could not write canonical SMILES: {error}"))?,
+            .to_smiles()
+            .map_err(|error| format!("Could not write canonical SMILES: {error}"))
+            .and_then(super::molecular_io::decode_text)?,
         svg_url: data_url(&svg),
     })
 }
@@ -155,7 +161,7 @@ pub fn MolecularProperties() -> Element {
     let mut input = use_signal(|| DEFAULT_SMILES.to_string());
     let mut result = use_signal(|| calculate(DEFAULT_SMILES));
     let toast = use_context::<ToastManager>();
-    let cosmolkit_version = cosmolkit::version();
+    let cosmolkit_version = super::cosmolkit_display_version();
 
     rsx! {
         Seo {
@@ -326,5 +332,17 @@ mod tests {
     #[test]
     fn properties_reject_invalid_smiles() {
         assert!(calculate("not smiles").is_err());
+    }
+
+    #[test]
+    fn all_property_examples_produce_finite_descriptors() {
+        for (name, smiles) in EXAMPLES {
+            let result = calculate(smiles).unwrap_or_else(|error| panic!("{name}: {error}"));
+            assert!(result.molecular_weight > 0.0);
+            assert!(result.exact_mass > 0.0);
+            assert!(result.tpsa.is_finite());
+            assert!(result.logp.is_finite());
+            assert!(result.svg_url.starts_with("data:image/svg+xml"));
+        }
     }
 }

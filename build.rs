@@ -87,17 +87,21 @@ fn build_markdown_article(source: &str, output: &str, out_dir: &Path) {
 
 fn build_home_scene() -> Scene {
     let base = cosmolkit::Molecule::from_smiles("O=[N+]([O-])c1ccc2ccccc2c1").unwrap();
-    let mut params = cosmolkit::EmbedParameters::etkdg_v3();
+    let mut params = cosmolkit::EmbedParams::etkdg_v3();
     params.random_seed = 0xF00D;
     params.num_threads = 1;
 
     let cosmolkit_mol = base
         .with_hydrogens()
         .unwrap()
-        .with_3d_conformer_with_params(params)
+        .with_3d_conformer_with_params(&params)
         .unwrap();
 
-    let mol = Molecule::from_cosmolkit(&cosmolkit_mol)
+    // SDF keeps the viewer independent of the chemistry crate's Rust types.
+    let sdf = cosmolkit_mol
+        .to_sdf_3d()
+        .expect("write home molecule coordinates");
+    let mol = Molecule::from_sdf(&sdf)
         .unwrap()
         .centered()
         .set_outline(true, "#ffffff", 0.05);

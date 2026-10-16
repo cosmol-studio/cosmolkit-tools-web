@@ -1,5 +1,5 @@
 use cosmol_viewer_core::{scene::Scene, shapes::Molecule as ViewerMolecule};
-use cosmolkit::{EmbedParameters, Molecule, io::molblock};
+use cosmolkit::{EmbedParams, MolBlockWriteParams, Molecule, SdfFormat};
 use dioxus::prelude::*;
 
 use crate::component::{MdiIcon, Seo, ToastManager, icon::MDI_OPEN_IN_NEW};
@@ -50,11 +50,11 @@ impl EmbedPreset {
             .unwrap_or(Self::EtkdgV3)
     }
 
-    fn parameters(self) -> EmbedParameters {
+    fn parameters(self) -> EmbedParams {
         match self {
-            Self::EtkdgV3 => EmbedParameters::etkdg_v3(),
-            Self::EtkdgV2 => EmbedParameters::etkdg_v2(),
-            Self::Kdg => EmbedParameters::kdg(),
+            Self::EtkdgV3 => EmbedParams::etkdg_v3(),
+            Self::EtkdgV2 => EmbedParams::etkdg_v2(),
+            Self::Kdg => EmbedParams::kdg(),
         }
     }
 }
@@ -117,22 +117,23 @@ fn generate_conformer(
     params.random_seed = seed;
     params.num_threads = 1;
     let molecule = molecule
-        .with_3d_conformer_with_params(params)
+        .with_3d_conformer_with_params(&params)
         .map_err(|error| format!("Could not generate a 3D conformer: {error}"))?;
     let conformer_count = molecule.conformers_3d().len();
     if conformer_count == 0 {
         return Err("COSMolKit could not find a valid 3D conformer for this molecule.".to_string());
     }
 
-    let params = molblock::MolBlockWriteParams {
-        format: molblock::SdfFormat::V3000,
+    let params = MolBlockWriteParams {
+        format: SdfFormat::V3000,
         ..Default::default()
     };
-    let sdf = molblock::mol_to_sdf_record_with_params(&molecule, &params)
+    let sdf = molecule
+        .to_sdf_3d_with_params(&params)
         .map_err(|error| format!("Could not write the generated SDF: {error}"))?;
-    let pdb = molecule.to_pdb_block(-1, 0);
+    let pdb = super::molecular_io::to_pdb(&molecule)?;
 
-    let viewer_molecule = ViewerMolecule::from_cosmolkit(&molecule)
+    let viewer_molecule = ViewerMolecule::from_sdf(&sdf)
         .map_err(|error| format!("Could not prepare the 3D preview: {error}"))?
         .centered()
         .set_outline(true, "#ffffff", 0.035);
@@ -269,7 +270,7 @@ pub fn ConformerGenerator() -> Element {
     #[allow(unused_mut)]
     let mut result = use_signal(|| None::<Result<ConformerResult, String>>);
     let toast = use_context::<ToastManager>();
-    let cosmolkit_version = cosmolkit::version();
+    let cosmolkit_version = super::cosmolkit_display_version();
 
     #[cfg(target_arch = "wasm32")]
     let mut viewer: Signal<Option<Viewer>> = use_signal(|| None);
@@ -518,6 +519,78 @@ mod tests {
             generate_conformer("CCO", EmbedPreset::EtkdgV3, -1, true)
                 .unwrap_err()
                 .contains("non-negative")
+        );
+    }
+
+    #[test]
+    fn presets_and_examples_preserve_export_and_preview_coordinates() {
+        for preset in EmbedPreset::ALL {
+            for (name, smiles) in EXAMPLES {
+                let (result, scene) = generate_conformer(smiles, preset, 61453, true)
+                    .unwrap_or_else(|error| panic!("{name} / {}: {error}", preset.id()));
+                let cosmol_viewer_core::Shape::Molecules(preview) = &scene.unnamed_shapes[0] else {
+                    panic!("missing molecular preview");
+                };
+                assert_eq!(preview.atom_posits.len(), result.atom_count);
+                assert_eq!(preview.bond_indices.len(), result.bond_count);
+                assert!(preview.atom_posits.iter().all(|point| point.is_finite()));
+                assert!(preview.atom_posits.iter().any(|point| point.length() > 0.5));
+                let sdf = Molecule::from_sdf_with_params(
+                    &result.sdf,
+                    &cosmolkit::SdfReadParams {
+                        remove_hs: false,
+                        ..Default::default()
+                    },
+                )
+                .unwrap();
+                assert_eq!(sdf.num_atoms(), result.atom_count);
+                assert_eq!(sdf.num_bonds(), result.bond_count);
+                let coords = sdf.conformers_3d()[0].coordinates();
+                for index in 1..coords.len() {
+                    let expected = (0..3)
+                        .map(|axis| (coords[index][axis] - coords[0][axis]).powi(2))
+                        .sum::<f64>()
+                        .sqrt();
+                    let actual = preview.atom_posits[index].distance(preview.atom_posits[0]);
+                    assert!((expected - f64::from(actual)).abs() < 0.002);
+                }
+                let pdb = cosmolkit::BioStructure::from_pdb(&result.pdb).unwrap();
+                assert_eq!(pdb.num_atoms(), result.atom_count);
+            }
+        }
+    }
+
+    #[test]
+    fn seed_is_repeatable_and_hydrogens_are_optional() {
+        for add_hydrogens in [false, true] {
+            let (first, _) =
+                generate_conformer("CCO", EmbedPreset::EtkdgV3, 42, add_hydrogens).unwrap();
+            let (second, _) =
+                generate_conformer("CCO", EmbedPreset::EtkdgV3, 42, add_hydrogens).unwrap();
+            assert_eq!(first.sdf, second.sdf);
+            assert_eq!(first.pdb, second.pdb);
+            assert_eq!(first.atom_count, if add_hydrogens { 9 } else { 3 });
+        }
+    }
+
+    #[test]
+    fn precomputed_home_scene_is_compatible_with_the_viewer() {
+        let scene: Scene = postcard::from_bytes(include_bytes!(concat!(
+            env!("OUT_DIR"),
+            "/home_scene.postcard"
+        )))
+        .unwrap();
+        assert!(scene.transparent_background);
+        let cosmol_viewer_core::Shape::Molecules(molecule) = &scene.unnamed_shapes[0] else {
+            panic!("missing home molecule");
+        };
+        assert!(!molecule.bond_indices.is_empty());
+        assert!(molecule.atom_posits.iter().all(|point| point.is_finite()));
+        assert!(
+            molecule
+                .atom_posits
+                .iter()
+                .any(|point| point.length() > 0.5)
         );
     }
 }

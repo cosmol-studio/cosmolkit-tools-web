@@ -1,4 +1,4 @@
-use cosmolkit::{Molecule, io::molblock};
+use cosmolkit::{BioStructure, MolBlockWriteParams, Molecule, SdfFormat};
 use dioxus::prelude::*;
 
 use super::conversion_routes::ConversionSlug;
@@ -269,20 +269,22 @@ fn parse_molecule(input: &str, format: InputFormat) -> Result<Molecule, String> 
         InputFormat::Smiles => Molecule::from_smiles(input.trim())
             .map_err(|error| format!("Could not parse SMILES: {error}")),
         InputFormat::Mol => {
-            Molecule::from_mol_block(input).map_err(|error| format!("Could not parse MOL: {error}"))
+            Molecule::from_mol(input).map_err(|error| format!("Could not parse MOL: {error}"))
         }
         InputFormat::Sdf => {
-            Molecule::from_mol_block(input).map_err(|error| format!("Could not parse SDF: {error}"))
+            Molecule::from_sdf(input).map_err(|error| format!("Could not parse SDF: {error}"))
         }
-        InputFormat::Mol2 => cosmolkit::read_mol2_from_str(input)
-            .map_err(|error| format!("Could not parse MOL2: {error}"))?
-            .map(|record| record.molecule)
-            .ok_or_else(|| "The MOL2 input does not contain a molecule record.".to_string()),
-        InputFormat::Pdb => {
-            Molecule::from_pdb_block(input).map_err(|error| format!("Could not parse PDB: {error}"))
+        InputFormat::Mol2 => {
+            Molecule::from_mol2(input).map_err(|error| format!("Could not parse MOL2: {error}"))
         }
-        InputFormat::Mmcif => Molecule::from_mmcif_block(input)
-            .map_err(|error| format!("Could not parse mmCIF: {error}")),
+        InputFormat::Pdb => BioStructure::from_pdb(input)
+            .map_err(|error| format!("Could not parse PDB: {error}"))?
+            .to_molecule()
+            .map_err(|error| format!("Could not prepare PDB molecule: {error}")),
+        InputFormat::Mmcif => BioStructure::from_mmcif(input)
+            .map_err(|error| format!("Could not parse mmCIF: {error}"))?
+            .to_molecule()
+            .map_err(|error| format!("Could not prepare mmCIF molecule: {error}")),
         InputFormat::Xyz => {
             Molecule::from_xyz_block(input).map_err(|error| format!("Could not parse XYZ: {error}"))
         }
@@ -291,25 +293,34 @@ fn parse_molecule(input: &str, format: InputFormat) -> Result<Molecule, String> 
 
 fn write_molecule(molecule: &Molecule, format: OutputFormat) -> Result<String, String> {
     let write_error =
-        |error: molblock::MolWriteError| format!("Could not write {}: {error}", format.label());
+        |error: cosmolkit::MolecularIoError| format!("Could not write {}: {error}", format.label());
     match format {
         OutputFormat::Smiles => molecule
-            .to_smiles(true)
-            .map_err(|error| format!("Could not write SMILES: {error}")),
-        OutputFormat::MolV2000 => molblock::mol_to_v2000_block(molecule).map_err(write_error),
-        OutputFormat::MolV3000 => molblock::mol_to_v3000_block(molecule).map_err(write_error),
-        OutputFormat::SdfV2000 | OutputFormat::SdfV3000 => {
-            let params = molblock::MolBlockWriteParams {
-                format: if format == OutputFormat::SdfV2000 {
-                    molblock::SdfFormat::V2000
+            .to_smiles()
+            .map_err(|error| format!("Could not write SMILES: {error}"))
+            .and_then(super::molecular_io::decode_text),
+        OutputFormat::MolV2000 | OutputFormat::MolV3000 => molecule
+            .to_mol_with_params(&MolBlockWriteParams {
+                format: if format == OutputFormat::MolV2000 {
+                    SdfFormat::V2000
                 } else {
-                    molblock::SdfFormat::V3000
+                    SdfFormat::V3000
+                },
+                ..Default::default()
+            })
+            .map_err(write_error),
+        OutputFormat::SdfV2000 | OutputFormat::SdfV3000 => {
+            let params = MolBlockWriteParams {
+                format: if format == OutputFormat::SdfV2000 {
+                    SdfFormat::V2000
+                } else {
+                    SdfFormat::V3000
                 },
                 ..Default::default()
             };
-            molblock::mol_to_sdf_record_with_params(molecule, &params).map_err(write_error)
+            molecule.to_sdf_with_params(&params).map_err(write_error)
         }
-        OutputFormat::Pdb => Ok(molecule.to_pdb_block(-1, 0)),
+        OutputFormat::Pdb => super::molecular_io::to_pdb(molecule),
         OutputFormat::Svg => molecule
             .to_svg(720, 480)
             .map_err(|error| format!("Could not draw SVG: {error}")),
@@ -366,13 +377,21 @@ fn example_input(format: InputFormat) -> Result<String, String> {
         InputFormat::Mol => {
             let molecule = Molecule::from_smiles("CCO")
                 .map_err(|error| format!("Could not create the MOL example: {error}"))?;
-            molblock::mol_to_v2000_block(&molecule)
+            molecule
+                .to_mol_with_params(&MolBlockWriteParams {
+                    format: SdfFormat::V2000,
+                    ..Default::default()
+                })
                 .map_err(|error| format!("Could not write the MOL example: {error}"))
         }
         InputFormat::Sdf => {
             let molecule = Molecule::from_smiles("CCO")
                 .map_err(|error| format!("Could not create the SDF example: {error}"))?;
-            let block = molblock::mol_to_v2000_block(&molecule)
+            let block = molecule
+                .to_mol_with_params(&MolBlockWriteParams {
+                    format: SdfFormat::V2000,
+                    ..Default::default()
+                })
                 .map_err(|error| format!("Could not write the SDF example: {error}"))?;
             Ok(format!("{block}\n$$$$\n"))
         }
@@ -451,6 +470,17 @@ fn python_string_literal(value: &str) -> String {
 }
 
 fn python_example(input: &str, input_format: InputFormat, output_format: OutputFormat) -> String {
+    if output_format == OutputFormat::Pdb {
+        let reader = match input_format {
+            InputFormat::Pdb => "from_pdb",
+            InputFormat::Mmcif => "from_mmcif",
+            _ => return "# COSMolKit Python 0.5.1 does not expose Molecule-to-PDB export.\n# Use the browser download or select MOL/SDF for Python export.".to_string(),
+        };
+        return format!(
+            "from pathlib import Path\nfrom cosmolkit import BioStructure\n\nsource = {}\nstructure = BioStructure.{reader}(source)\noutput = structure.to_pdb()\n\nPath(\"molecule.pdb\").write_text(output, encoding=\"utf-8\")",
+            python_string_literal(input),
+        );
+    }
     let source = if input_format == InputFormat::Smiles {
         input.trim()
     } else {
@@ -458,40 +488,41 @@ fn python_example(input: &str, input_format: InputFormat, output_format: OutputF
     };
     let constructor = match input_format {
         InputFormat::Smiles => "Molecule.from_smiles(source)",
-        InputFormat::Mol | InputFormat::Sdf => "Molecule.read_mol_from_str(source)",
-        InputFormat::Mol2 => "Molecule.read_mol2_from_str(source)",
-        InputFormat::Pdb => "Molecule.from_pdb_block(source)",
-        InputFormat::Mmcif => "Molecule.from_mmcif_block(source)",
+        InputFormat::Mol => "Molecule.from_mol(source)",
+        InputFormat::Sdf => "Molecule.from_sdf(source)",
+        InputFormat::Mol2 => "Molecule.from_mol2(source)",
+        InputFormat::Pdb => "BioStructure.from_pdb(source).to_molecule()",
+        InputFormat::Mmcif => "BioStructure.from_mmcif(source).to_molecule()",
         InputFormat::Xyz => "Molecule.from_xyz_block(source)",
     };
     let (preparation, writer) = match output_format {
         OutputFormat::Smiles => ("", "output = mol.to_smiles()".to_string()),
         OutputFormat::MolV2000 => (
             PYTHON_PREPARE_2D,
-            "output = mol_2d.to_2d_sdf_string(format=\"v2000\").removesuffix(\"$$$$\\n\")"
+            "output = mol_2d.to_mol_with_params(MolBlockWriteParams(format=SdfFormat.V2000, force_2d=True))"
                 .to_string(),
         ),
         OutputFormat::MolV3000 => (
             PYTHON_PREPARE_2D,
-            "output = mol_2d.to_2d_sdf_string(format=\"v3000\").removesuffix(\"$$$$\\n\")"
+            "output = mol_2d.to_mol_with_params(MolBlockWriteParams(format=SdfFormat.V3000, force_2d=True))"
                 .to_string(),
         ),
         OutputFormat::SdfV2000 => (
             PYTHON_PREPARE_2D,
-            "output = mol_2d.to_2d_sdf_string(format=\"v2000\")".to_string(),
+            "output = mol_2d.to_sdf_2d_with_params(MolBlockWriteParams(format=SdfFormat.V2000))".to_string(),
         ),
         OutputFormat::SdfV3000 => (
             PYTHON_PREPARE_2D,
-            "output = mol_2d.to_2d_sdf_string(format=\"v3000\")".to_string(),
+            "output = mol_2d.to_sdf_2d_with_params(MolBlockWriteParams(format=SdfFormat.V3000))".to_string(),
         ),
-        OutputFormat::Pdb => ("", "output = mol.to_pdb_block()".to_string()),
+        OutputFormat::Pdb => unreachable!("PDB examples are handled above"),
         OutputFormat::Svg => (
             PYTHON_PREPARE_2D,
             "output = mol_2d.to_svg(width=720, height=480)".to_string(),
         ),
     };
     format!(
-        "from pathlib import Path\nfrom cosmolkit import Molecule\n\nsource = {}\nmol = {constructor}\n{preparation}{writer}\n\nPath(\"molecule.{}\").write_text(output, encoding=\"utf-8\")",
+        "from pathlib import Path\nfrom cosmolkit import BioStructure, Molecule, MolBlockWriteParams, SdfFormat\n\nsource = {}\nmol = {constructor}\n{preparation}{writer}\n\nPath(\"molecule.{}\").write_text(output, encoding=\"utf-8\")",
         python_string_literal(source),
         output_format.extension(),
     )
@@ -624,7 +655,7 @@ pub fn FormatConverter(#[props(default)] preset: Option<FormatConverterPreset>) 
     let mut uploaded_file = use_signal(|| None::<String>);
     let result = use_signal(move || initial_result);
     let toast = use_context::<ToastManager>();
-    let cosmolkit_version = cosmolkit::version();
+    let cosmolkit_version = super::cosmolkit_display_version();
     let python_code = python_example(&input(), input_format(), output_format());
     let can_swap = output_format().as_input().is_some()
         && output_for_input(input_format()).is_some()
@@ -980,6 +1011,49 @@ mod tests {
     }
 
     #[test]
+    fn mol_and_sdf_round_trips_preserve_stereo_isotopes_and_charge() {
+        for smiles in [
+            "N[C@@H](C)C(=O)O",
+            "[13CH3]CO",
+            "CC(=O)[O-].[Na+]",
+            "c1ccccc1",
+        ] {
+            let expected = convert(smiles, InputFormat::Smiles, OutputFormat::Smiles).unwrap();
+            for format in [
+                OutputFormat::MolV2000,
+                OutputFormat::MolV3000,
+                OutputFormat::SdfV2000,
+                OutputFormat::SdfV3000,
+            ] {
+                let output = convert(smiles, InputFormat::Smiles, format).unwrap();
+                let recovered = convert(
+                    &output.content,
+                    format.as_input().unwrap(),
+                    OutputFormat::Smiles,
+                )
+                .unwrap();
+                assert_eq!(
+                    recovered.content,
+                    expected.content,
+                    "{smiles} / {}",
+                    format.id()
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn pdb_export_preserves_aromatic_connectivity() {
+        for smiles in ["c1ccccc1", DEFAULT_SMILES] {
+            let expected = convert(smiles, InputFormat::Smiles, OutputFormat::Smiles).unwrap();
+            let pdb = convert(smiles, InputFormat::Smiles, OutputFormat::Pdb).unwrap();
+            assert!(pdb.content.contains("CONECT"));
+            let recovered = convert(&pdb.content, InputFormat::Pdb, OutputFormat::Smiles).unwrap();
+            assert_eq!(recovered.content, expected.content);
+        }
+    }
+
+    #[test]
     fn rejects_invalid_input() {
         assert!(convert("C(", InputFormat::Smiles, OutputFormat::Smiles).is_err());
     }
@@ -998,6 +1072,40 @@ mod tests {
             let input = example_input(format).expect("example generation should succeed");
             parse_molecule(&input, format)
                 .unwrap_or_else(|error| panic!("{} example failed: {error}", format.label()));
+        }
+    }
+
+    #[test]
+    fn export_python_examples() {
+        let Some(path) = std::env::var_os("COSMOLKIT_PYTHON_FIXTURES") else {
+            return;
+        };
+        let mut examples = Vec::new();
+        for input in InputFormat::ALL {
+            let source = example_input(input).expect("example input");
+            for output in OutputFormat::ALL {
+                examples.push(serde_json::json!({
+                    "input": input.id(), "output": output.id(),
+                    "extension": output.extension(),
+                    "supported": output != OutputFormat::Pdb
+                        || matches!(input, InputFormat::Pdb | InputFormat::Mmcif),
+                    "code": python_example(&source, input, output),
+                }));
+            }
+        }
+        std::fs::write(path, serde_json::to_vec_pretty(&examples).unwrap()).unwrap();
+    }
+
+    #[test]
+    fn python_pdb_examples_match_binding_support() {
+        for input in InputFormat::ALL {
+            let code = python_example("source", input, OutputFormat::Pdb);
+            if matches!(input, InputFormat::Pdb | InputFormat::Mmcif) {
+                assert!(code.contains("structure.to_pdb()"));
+            } else {
+                assert!(code.contains("does not expose Molecule-to-PDB export"));
+            }
+            assert!(!code.contains("to_pdb_block"));
         }
     }
 
@@ -1034,18 +1142,14 @@ mod tests {
         for input_format in InputFormat::ALL {
             let input = example_input(input_format).expect("example generation should succeed");
             for output_format in OutputFormat::ALL {
-                let expected_to_succeed = output_format != OutputFormat::Svg
-                    || matches!(
-                        input_format,
-                        InputFormat::Smiles | InputFormat::Mol | InputFormat::Sdf
-                    );
-                assert_eq!(
-                    convert(&input, input_format, output_format).is_ok(),
-                    expected_to_succeed,
-                    "unexpected capability for {} -> {}",
-                    input_format.id(),
-                    output_format.id(),
-                );
+                let output = convert(&input, input_format, output_format).unwrap_or_else(|error| {
+                    panic!(
+                        "{} -> {} failed: {error}",
+                        input_format.id(),
+                        output_format.id()
+                    )
+                });
+                assert!(!output.content.is_empty());
             }
         }
     }

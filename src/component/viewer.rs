@@ -1,7 +1,8 @@
 use cosmol_viewer_core::eframe::{WebOptions, WebRunner};
 use cosmol_viewer_core::scene::Scene;
-use cosmol_viewer_core::{App, AppWrapper, Logger};
-use std::sync::{Arc, Mutex};
+use cosmol_viewer_core::transport::{ViewerTransport, pair};
+use cosmol_viewer_core::{App, Logger, Request};
+use std::cell::Cell;
 use wasm_bindgen::JsCast;
 use wasm_bindgen::JsValue;
 use web_sys::HtmlCanvasElement;
@@ -28,28 +29,24 @@ impl Logger for WasmLogger {
 }
 
 pub struct Viewer {
-    app: Arc<Mutex<Option<App<WasmLogger>>>>,
+    transport: ViewerTransport,
+    next_request_id: Cell<u64>,
     pub _runner: WebRunner,
 }
 
 impl Viewer {
     pub fn update_scene(&self, scene: &Scene) -> Result<(), String> {
-        let mut guard = self
-            .app
-            .lock()
-            .map_err(|_| "Could not lock the embedded viewer.".to_string())?;
-        let app = guard
-            .as_mut()
-            .ok_or_else(|| "The embedded viewer is not ready yet.".to_string())?;
-        app.update_scene(scene);
-        app.ctx.request_repaint();
-        Ok(())
+        let request_id = self.next_request_id.get();
+        self.next_request_id.set(request_id.wrapping_add(1));
+        self.transport.send_request(Request::UpdateScene {
+            request_id,
+            scene: scene.clone(),
+        })
     }
 }
 
 pub async fn init_render(scene: Scene, canvas: HtmlCanvasElement) -> Result<Viewer, JsValue> {
-    let app = Arc::new(Mutex::new(None));
-    let app_ = app.clone();
+    let (transport, renderer) = pair();
     let runner = WebRunner::new();
 
     let web_options = WebOptions {
@@ -68,21 +65,22 @@ pub async fn init_render(scene: Scene, canvas: HtmlCanvasElement) -> Result<View
         ..WebOptions::default()
     };
 
-    let _ = runner
+    runner
         .start(
             canvas,
             web_options,
             Box::new(move |cc| {
-                let mut guard = app_.lock().unwrap_or_else(|error| error.into_inner());
-                *guard = Some(App::new(cc, &scene, WasmLogger));
-                Ok(Box::new(AppWrapper(app_.clone())))
+                let mut app = App::new(cc, &scene, WasmLogger);
+                app.attach_transport(renderer);
+                Ok(Box::new(app))
             }),
         )
         .await
-        .map_err(|err| JsValue::from_str(&format!("embedded viewer start failed: {err:?}")));
+        .map_err(|err| JsValue::from_str(&format!("embedded viewer start failed: {err:?}")))?;
 
     Ok(Viewer {
-        app,
+        transport,
+        next_request_id: Cell::new(1),
         _runner: runner,
     })
 }

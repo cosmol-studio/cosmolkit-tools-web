@@ -126,7 +126,7 @@ pub fn SmilesToSvg() -> Element {
     let mut height = use_signal(|| 480_u32);
     let mut rendered = use_signal(|| None::<Result<RenderedMolecule, String>>);
     let toast = use_context::<ToastManager>();
-    let cosmolkit_version = cosmolkit::version();
+    let cosmolkit_version = super::cosmolkit_display_version();
     let python_code = python_example(&smiles(), width(), height());
 
     use_effect(move || {

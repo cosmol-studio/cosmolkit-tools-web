@@ -68,3 +68,4 @@
 /rust-cheminformatics-state-management/ /rust-cheminformatics-state-management 301
 /rust-cheminformatics-source-porting/ /rust-cheminformatics-source-porting 301
 /validation/ /validation 301
+/*.html /:splat 301

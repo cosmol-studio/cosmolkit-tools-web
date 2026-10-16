@@ -1,4 +1,4 @@
-use cosmolkit::{Molecule, inchi_to_inchi_key, mol_from_inchi, mol_to_inchi};
+use cosmolkit::{Molecule, inchi_to_key};
 use dioxus::prelude::*;
 
 use crate::component::{MdiIcon, Seo, ToastManager, icon::MDI_OPEN_IN_NEW};
@@ -47,10 +47,6 @@ fn checked_input<'a>(input: &'a str, label: &str) -> Result<&'a str, String> {
     Ok(input)
 }
 
-fn utf8_output(bytes: Vec<u8>, label: &str) -> Result<String, String> {
-    String::from_utf8(bytes).map_err(|_| format!("COSMolKit returned a non-UTF-8 {label}."))
-}
-
 fn render_result(
     molecule: Molecule,
     inchi: String,
@@ -63,8 +59,9 @@ fn render_result(
     let atom_count = molecule.num_atoms();
     let bond_count = molecule.num_bonds();
     let smiles = molecule
-        .to_smiles(true)
-        .map_err(|error| format!("Could not write canonical SMILES: {error}"))?;
+        .to_smiles()
+        .map_err(|error| format!("Could not write canonical SMILES: {error}"))
+        .and_then(super::molecular_io::decode_text)?;
     let svg = molecule
         .to_svg(720, 480)
         .map_err(|error| format!("Could not draw the parsed structure: {error}"))?;
@@ -84,12 +81,11 @@ fn from_smiles(input: &str) -> Result<InchiResult, String> {
     let smiles = checked_input(input, "SMILES")?;
     let molecule = Molecule::from_smiles(smiles)
         .map_err(|error| format!("Could not parse this SMILES: {error}"))?;
-    let generated = mol_to_inchi(&molecule, None)
+    let inchi = molecule
+        .to_inchi()
         .map_err(|error| format!("Could not generate InChI: {error}"))?;
-    let inchi = utf8_output(generated.inchi, "InChI")?;
-    let key = inchi_to_inchi_key(inchi.as_bytes())
-        .map_err(|error| format!("Could not generate InChIKey: {error}"))?;
-    let inchi_key = utf8_output(key.key, "InChIKey")?;
+    let inchi_key =
+        inchi_to_key(&inchi).map_err(|error| format!("Could not generate InChIKey: {error}"))?;
     render_result(molecule, inchi, inchi_key)
 }
 
@@ -99,14 +95,10 @@ fn to_structure(input: &str) -> Result<InchiResult, String> {
         return Err("InChI input must start with `InChI=`.".to_string());
     }
 
-    let parsed = mol_from_inchi(inchi.as_bytes(), false, false)
+    let molecule = Molecule::from_inchi(inchi)
         .map_err(|error| format!("Could not parse this InChI: {error}"))?;
-    let molecule = parsed
-        .molecule
-        .ok_or_else(|| "The InChI engine did not return a molecular structure.".to_string())?;
-    let key = inchi_to_inchi_key(inchi.as_bytes())
-        .map_err(|error| format!("Could not generate InChIKey: {error}"))?;
-    let inchi_key = utf8_output(key.key, "InChIKey")?;
+    let inchi_key =
+        inchi_to_key(inchi).map_err(|error| format!("Could not generate InChIKey: {error}"))?;
     render_result(molecule, inchi.to_string(), inchi_key)
 }
 
@@ -164,7 +156,7 @@ pub fn InchiTool() -> Element {
     let mut input = use_signal(|| DEFAULT_SMILES.to_string());
     let mut result = use_signal(|| from_smiles(DEFAULT_SMILES));
     let toast = use_context::<ToastManager>();
-    let cosmolkit_version = cosmolkit::version();
+    let cosmolkit_version = super::cosmolkit_display_version();
 
     rsx! {
         Seo {
@@ -351,5 +343,22 @@ mod tests {
                 .unwrap_err()
                 .contains("InChI=")
         );
+    }
+
+    #[test]
+    fn all_smiles_examples_round_trip_through_inchi() {
+        for (name, smiles, _) in EXAMPLES {
+            let generated = from_smiles(smiles).unwrap_or_else(|error| panic!("{name}: {error}"));
+            let parsed =
+                to_structure(&generated.inchi).unwrap_or_else(|error| panic!("{name}: {error}"));
+            assert_eq!(parsed.inchi_key, generated.inchi_key, "{name}");
+            assert_eq!(parsed.atom_count, generated.atom_count, "{name}");
+            assert_eq!(parsed.bond_count, generated.bond_count, "{name}");
+            assert_eq!(
+                from_smiles(&parsed.smiles).unwrap().inchi_key,
+                generated.inchi_key,
+                "{name}"
+            );
+        }
     }
 }

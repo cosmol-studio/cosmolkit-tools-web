@@ -11,19 +11,19 @@ const EXAMPLES: [(&str, &str); 4] = [
     ("Benzene", "c1ccccc1"),
     ("Acetate", "CC(=O)[O-]"),
 ];
-const PYTHON_CODE: &str = r#"from cosmolkit import Molecule
+const PYTHON_CODE: &str = r#"from cosmolkit import Molecule, SmilesWriteParams
 
 mol = Molecule.from_smiles("OCC")
 result = {
-    "canonical_smiles": mol.to_smiles(
-        isomeric_smiles=False, canonical=True
+    "canonical_smiles": mol.to_smiles_with_params(
+        SmilesWriteParams(isomeric_smiles=False, canonical=True)
     ),
-    "isomeric_smiles": mol.to_smiles(
-        isomeric_smiles=True, canonical=True
+    "isomeric_smiles": mol.to_smiles_with_params(
+        SmilesWriteParams(isomeric_smiles=True, canonical=True)
     ),
-    "kekulized_smiles": mol.to_smiles(canonical=True, kekule=True),
+    "kekulized_smiles": mol.to_smiles_with_params(SmilesWriteParams(canonical=True, kekule=True)),
     "hydrogen_count": sum(
-        a.atomic_num() == 1 for a in mol.with_hydrogens().atoms()
+        a.atomic_number() == 1 for a in mol.with_hydrogens().atoms()
     ),
     "formal_charge": sum(a.formal_charge() for a in mol.atoms()),
 }
@@ -71,7 +71,7 @@ fn canonicalize(input: &str) -> Result<CanonicalResult, String> {
         .map_err(|error| format!("Could not parse this SMILES: {error}"))?;
     let canonical_smiles = molecule
         .to_smiles_with_params(&SmilesWriteParams {
-            do_isomeric_smiles: false,
+            isomeric_smiles: false,
             ..SmilesWriteParams::default()
         })
         .map_err(|error| format!("Could not write canonical SMILES: {error}"))?;
@@ -80,7 +80,7 @@ fn canonicalize(input: &str) -> Result<CanonicalResult, String> {
         .map_err(|error| format!("Could not write isomeric SMILES: {error}"))?;
     let kekulized_smiles = molecule
         .to_smiles_with_params(&SmilesWriteParams {
-            do_kekule: true,
+            kekule: true,
             ..SmilesWriteParams::default()
         })
         .map_err(|error| format!("Could not write kekulized SMILES: {error}"))?;
@@ -96,9 +96,9 @@ fn canonicalize(input: &str) -> Result<CanonicalResult, String> {
         .map_err(|error| format!("Could not draw this molecule: {error}"))?;
 
     Ok(CanonicalResult {
-        canonical_smiles,
-        isomeric_smiles,
-        kekulized_smiles,
+        canonical_smiles: super::molecular_io::decode_text(canonical_smiles)?,
+        isomeric_smiles: super::molecular_io::decode_text(isomeric_smiles)?,
+        kekulized_smiles: super::molecular_io::decode_text(kekulized_smiles)?,
         hydrogen_count,
         formal_charge: molecule
             .atoms()
@@ -145,7 +145,7 @@ pub fn SmilesCanonicalizer() -> Element {
     let mut input = use_signal(|| DEFAULT_SMILES.to_string());
     let mut result = use_signal(|| canonicalize(DEFAULT_SMILES));
     let toast = use_context::<ToastManager>();
-    let cosmolkit_version = cosmolkit::version();
+    let cosmolkit_version = super::cosmolkit_display_version();
 
     rsx! {
         Seo {
