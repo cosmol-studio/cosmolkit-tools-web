@@ -69,3 +69,4 @@
 /rust-cheminformatics-source-porting/ /rust-cheminformatics-source-porting 301
 /validation/ /validation 301
 /*.html /:splat 301
+/protein-viewer/ /protein-viewer 301

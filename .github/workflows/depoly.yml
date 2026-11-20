@@ -9,9 +9,9 @@ on:
 env:
   CARGO_TERM_COLOR: always
   INDEXNOW_KEY: b2d03e0f-cc00-4050-8e29-3316108be26b
-  # Temporary until DioxusLabs/dioxus#5772 is merged and released.
-  DIOXUS_CLI_REV: 239f931305d9eb29e7263e6144750a2f7c5141de
-  DIOXUS_CLI_ROOT: /home/runner/.cache/dioxus-cli-5772
+  # v0.8.0-alpha.3 plus DioxusLabs/dioxus#5772.
+  DIOXUS_CLI_REV: cb27832398e8a3fa30a0fc8d6917c6d8a86fa71a
+  DIOXUS_CLI_ROOT: /home/runner/.cache/dioxus-cli-080-alpha3-5772
 
 jobs:
   build:
@@ -29,7 +29,7 @@ jobs:
       - name: Restore Rust and Dioxus build cache
         uses: Swatinem/rust-cache@v2
         with:
-          shared-key: production-wasm-split-5772-239f9313
+          shared-key: production-wasm-split-080-alpha3-5772
           add-job-id-key: false
           cache-targets: true
           cache-bin: true
@@ -38,20 +38,27 @@ jobs:
           cache-on-failure: true
           cache-directories: |
             ~/.local/share/.dx
-            ~/.cache/dioxus-cli-5772
+            ~/.cache/dioxus-cli-080-alpha3-5772
 
       - name: Install patched Dioxus CLI
         run: |
+          PATCH="$GITHUB_WORKSPACE/patches/dioxus-wasm-split-live-data.patch"
+          CLI_BUILD_ID="$DIOXUS_CLI_REV-$(sha256sum "$PATCH" | cut -d ' ' -f 1)"
           if [ ! -x "$DIOXUS_CLI_ROOT/bin/dx" ] || \
              [ ! -f "$DIOXUS_CLI_ROOT/.revision" ] || \
-             [ "$(cat "$DIOXUS_CLI_ROOT/.revision" 2>/dev/null)" != "$DIOXUS_CLI_REV" ]; then
-            rm -rf "$DIOXUS_CLI_ROOT"
-            cargo install dioxus-cli \
-              --git https://github.com/tdymel/dioxus \
-              --rev "$DIOXUS_CLI_REV" \
+             [ "$(cat "$DIOXUS_CLI_ROOT/.revision" 2>/dev/null)" != "$CLI_BUILD_ID" ]; then
+            SOURCE="$RUNNER_TEMP/dioxus-cli-source"
+            git init "$SOURCE"
+            git -C "$SOURCE" remote add origin https://github.com/DioxusLabs/dioxus
+            git -C "$SOURCE" fetch --depth 1 origin "$DIOXUS_CLI_REV"
+            git -C "$SOURCE" checkout --detach FETCH_HEAD
+            git -C "$SOURCE" apply --check "$PATCH"
+            git -C "$SOURCE" apply "$PATCH"
+            cargo install --path "$SOURCE/packages/cli" \
               --locked \
+              --force \
               --root "$DIOXUS_CLI_ROOT"
-            printf '%s\n' "$DIOXUS_CLI_REV" > "$DIOXUS_CLI_ROOT/.revision"
+            printf '%s\n' "$CLI_BUILD_ID" > "$DIOXUS_CLI_ROOT/.revision"
           fi
           "$DIOXUS_CLI_ROOT/bin/dx" --version
 

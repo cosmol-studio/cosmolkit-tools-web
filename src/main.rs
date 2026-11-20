@@ -43,8 +43,8 @@ fn main() {
         .and_then(|window| window.document())
         .and_then(|document| document.get_element_by_id("main"))
     {
-        // Dioxus 0.7.10 route splitting cannot hydrate SSG output yet. Keep the
-        // prerendered document for crawlers, then mount the split client cleanly.
+        // Preserve the existing split-client mount strategy: keep prerendered
+        // content for crawlers, then mount the client without hydration.
         root.set_inner_html("");
     }
 

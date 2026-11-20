@@ -28,7 +28,7 @@ properties = {
     "tpsa": mol.tpsa(),
     "rotatable_bonds": mol.num_rotatable_bonds_with_params(RotatableBondsOptions.Strict),
     "logp": logp,
-    "formal_charge": sum(a.formal_charge() for a in mol.atoms()),
+    "formal_charge": sum(a.formal_charge for a in mol.atoms),
 }
 print(properties)"#;
 

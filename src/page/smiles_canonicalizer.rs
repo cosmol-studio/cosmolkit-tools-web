@@ -23,9 +23,9 @@ result = {
     ),
     "kekulized_smiles": mol.to_smiles_with_params(SmilesWriteParams(canonical=True, kekule=True)),
     "hydrogen_count": sum(
-        a.atomic_number() == 1 for a in mol.with_hydrogens().atoms()
+        a.atomic_number == 1 for a in mol.with_hydrogens().atoms
     ),
-    "formal_charge": sum(a.formal_charge() for a in mol.atoms()),
+    "formal_charge": sum(a.formal_charge for a in mol.atoms),
 }
 print(result)"#;
 

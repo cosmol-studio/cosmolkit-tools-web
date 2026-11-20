@@ -4,7 +4,7 @@ use crate::{
     component::Navbar,
     page::{
         Blog, CheckPains, ConformerGenerator, ConversionSlug, Ecosystem, FormatConversion,
-        FormatConverter, Home, InchiTool, MolecularProperties, RustCheminformatics,
+        FormatConverter, Home, InchiTool, MolecularProperties, ProteinViewer, RustCheminformatics,
         RustCheminformaticsSourcePorting, RustCheminformaticsStateManagement, SmilesCanonicalizer,
         SmilesToSvg, ToolDirectory, Validation,
     },
@@ -36,6 +36,8 @@ pub enum Route {
     FormatConverter {},
     #[route("/conformer-generator")]
     ConformerGenerator {},
+    #[route("/protein-viewer")]
+    ProteinViewer {},
     #[route("/inchi")]
     InchiTool {},
     #[route("/molecular-properties")]

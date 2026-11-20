@@ -25,9 +25,10 @@ fn blog_publication_dates_and_headlines_come_from_article_metadata() {
     assert!(!blog.contains("published_at: \""));
 }
 
-const FINISHED_ROUTES: [(&str, &str); 9] = [
+const FINISHED_ROUTES: [(&str, &str); 10] = [
     ("/", "src/page/home.rs"),
     ("/tools", "src/page/tools.rs"),
+    ("/protein-viewer", "src/page/protein_viewer.rs"),
     ("/smiles-to-svg", "src/page/smiles_to_svg.rs"),
     ("/format-converter", "src/page/format_converter.rs"),
     ("/conformer-generator", "src/page/conformer_generator.rs"),
@@ -537,6 +538,54 @@ fn shared_footer_reinforces_rust_cheminformatics_context() {
 }
 
 #[test]
+fn home_showcases_real_tools_and_an_experimental_structure() {
+    let source = fs::read_to_string("src/page/home.rs").unwrap();
+    for section in [
+        "featured-applications",
+        "capabilities",
+        "about",
+        "ecosystem",
+    ] {
+        assert!(source.contains(&format!("id: \"{section}\"")));
+    }
+    for route in [
+        "ToolDirectory",
+        "ProteinViewer",
+        "FormatConverter",
+        "SmilesToSvg",
+        "ConformerGenerator",
+        "MolecularProperties",
+        "InchiTool",
+        "SmilesCanonicalizer",
+    ] {
+        assert!(source.contains(&format!("Route::{route} {{}}")));
+    }
+    assert!(source.contains("home-protein-canvas"));
+    assert!(source.contains("assets/proteins/1ubq.pdb"));
+    assert!(!source.contains("h-[1000px]"));
+    assert!(Path::new("assets/home/ubiquitin-viewer.png").is_file());
+    assert!(source.contains("CONCEPT PREVIEW"));
+    assert!(source.contains("Coming soon"));
+    assert!(source.contains("not calculated molecular data"));
+    for name in [
+        "lysozyme-viewer.png",
+        "interaction-diagram-concept.png",
+        "molecular-utilities-concept.png",
+    ] {
+        assert!(source.contains(name));
+        assert!(Path::new("assets/home").join(name).is_file());
+    }
+    let title = "COSMol Studio — Browser-Native Rust Cheminformatics";
+    assert!(source.contains(title));
+    assert!(fs::read_to_string("Dioxus.toml").unwrap().contains(title));
+    assert!(
+        fs::read_to_string("scripts/check_ssg_output.py")
+            .unwrap()
+            .contains(title)
+    );
+}
+
+#[test]
 fn public_tools_expose_supported_search_terms() {
     let source = fs::read_to_string("src/page/format_converter.rs")
         .expect("format converter source should exist");
@@ -674,6 +723,21 @@ fn production_build_enables_route_level_wasm_splitting() {
     assert!(navbar.contains("SuspenseBoundary"));
     assert!(navbar.contains("Loading tool"));
     assert!(app.contains("root.set_inner_html(\"\")"));
+}
+
+#[test]
+fn deployment_cli_matches_dioxus_and_preserves_split_fix() {
+    let manifest = fs::read_to_string("Cargo.toml").unwrap();
+    let workflow = fs::read_to_string(".github/workflows/depoly.yml").unwrap();
+    let patch = fs::read_to_string("patches/dioxus-wasm-split-live-data.patch").unwrap();
+    assert!(manifest.contains("dioxus = { version = \"=0.8.0-alpha.3\""));
+    assert!(manifest.contains("dioxus-router = { version = \"=0.8.0-alpha.3\""));
+    assert!(workflow.contains("cb27832398e8a3fa30a0fc8d6917c6d8a86fa71a"));
+    assert!(workflow.contains("git -C \"$SOURCE\" apply --check \"$PATCH\""));
+    assert!(workflow.contains("git -C \"$SOURCE\" apply \"$PATCH\""));
+    assert!(workflow.contains("CLI_BUILD_ID=\"$DIOXUS_CLI_REV-$(sha256sum"));
+    assert!(patch.contains("live_bytes[start..end].fill(true)"));
+    assert!(patch.contains("live_bytes.get(i).copied().unwrap_or(false)"));
 }
 
 #[test]

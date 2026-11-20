@@ -8,6 +8,7 @@ Browser-based cheminformatics and molecular visualization tools powered by Rust 
 
 | Tool | What it does |
 | --- | --- |
+| [Protein structure viewer](https://tools.cosmol.org/protein-viewer) | Open PDB/mmCIF coordinates and render cartoon ribbons or SES/SAS surfaces locally. |
 | [SMILES to SVG](https://tools.cosmol.org/smiles-to-svg) | Parse SMILES, generate 2D coordinates, and export a scalable SVG molecular depiction. |
 | [Molecular format converter](https://tools.cosmol.org/format-converter) | Read SMILES, MOL/SDF V2000 and V3000, MOL2, PDB, mmCIF, or XYZ, then export SMILES, MOL/SDF, PDB, or SVG. |
 | [3D conformer generator](https://tools.cosmol.org/conformer-generator) | Generate a conformer from SMILES with ETKDG v2, ETKDG v3, or KDG, preview it in 3D, and export SDF V3000 or PDB coordinates. |
@@ -20,6 +21,8 @@ Browse the complete directory at [tools.cosmol.org/tools](https://tools.cosmol.o
 ## Built on the COSMol ecosystem
 
 COSMolKit Tools brings together three focused open-source Rust projects:
+
+This project pins COSMolKit **0.6.2** and COSMol Viewer **0.6.3-rc.2** on crates.io. The Python examples use `cosmolkit==0.6.2`. The browser tools compile the Rust dependencies to WebAssembly.
 
 - [COSMolKit](https://github.com/cosmol-studio/COSMolKit) provides molecular graphs, cheminformatics algorithms, format readers and writers, descriptors, coordinates, SMILES, and InChI.
 - [COSMol-viewer](https://github.com/cosmol-studio/COSMol-viewer) provides interactive molecular and structural biology visualization, including the 3D conformer preview.

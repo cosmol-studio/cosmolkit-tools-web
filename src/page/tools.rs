@@ -24,12 +24,24 @@ pub fn ToolDirectory() -> Element {
                         }
                     }
                     div { class: "flex shrink-0 items-center gap-3 text-xs",
-                        span { class: "rounded-md border border-[#285b4d] bg-[#0d2923] px-2.5 py-1.5 font-semibold text-[#8ee0c4]", "6 available" }
-                        span { class: "text-[#718299]", "7 tools" }
+                        span { class: "rounded-md border border-[#285b4d] bg-[#0d2923] px-2.5 py-1.5 font-semibold text-[#8ee0c4]", "7 available" }
+                        span { class: "text-[#718299]", "8 tools" }
                     }
                 }
 
                 section { class: "mt-8 grid grid-cols-3 gap-4 max-[900px]:grid-cols-2 max-[640px]:grid-cols-1",
+                    Link {
+                        to: crate::route::Route::ProteinViewer {},
+                        class: "group flex min-h-[292px] flex-col rounded-lg border border-[#315266] bg-[#0b1727] p-5 no-underline transition-colors hover:border-[#55a6c8] hover:bg-[#0d1b2d]",
+                        div { class: "flex items-start justify-between gap-4",
+                            div { class: "h-16 w-16 rounded-lg border border-[#55a6c880] bg-[#102431] p-2.5 text-[#72bddb]", ConformerCardIcon { class: "h-full w-full", label: "Protein structure" } }
+                            span { class: "rounded-[5px] border border-[#285b4d] bg-[#0d2923] px-2 py-1 text-[10px] font-bold text-[#8ee0c4]", "AVAILABLE" }
+                        }
+                        h2 { class: "mb-2 mt-6 text-lg font-bold text-white", "Protein structure viewer" }
+                        p { class: "m-0 text-[13px] leading-5 text-[#9caabd]", "Open PDB or mmCIF structures and explore cartoon ribbons and molecular surfaces in 3D." }
+                        div { class: "mt-auto border-t border-white/8 pt-4 text-xs font-semibold text-[#86c8e2]", "Open tool →" }
+                    }
+
                     Link {
                         class: "group flex min-h-[292px] flex-col rounded-lg border border-[#28415f] bg-[#0b1727] p-5 no-underline shadow-[0_16px_40px_rgba(0,0,0,0.16)] transition-colors hover:border-[#438ee9] hover:bg-[#0d1b2d]",
                         to: crate::route::Route::SmilesToSvg {},

@@ -12,21 +12,21 @@ pub fn Navbar() -> Element {
         header {
             class: "fixed top-0 z-20 w-full px-6 pt-5 font-sans max-[800px]:px-3.5 max-[800px]:pt-3.5",
             nav {
-                class: "mx-auto flex min-h-[54px] w-full max-w-6xl items-center justify-between gap-6 rounded-lg border border-white/8 bg-[#0c1828]/90 px-4 shadow-[0_10px_32px_rgba(0,0,0,0.12)] backdrop-blur-md max-[800px]:min-h-[58px] max-[800px]:gap-3.5 max-[800px]:px-[13px]",
+                class: "mx-auto flex min-h-[54px] w-full max-w-6xl items-center justify-between gap-6 rounded-lg border border-white/8 bg-[#0c1828]/90 px-4 shadow-[0_10px_32px_rgba(0,0,0,0.12)] backdrop-blur-md max-[800px]:min-h-[58px] max-[800px]:gap-3.5 max-[800px]:px-[13px] max-[360px]:gap-2",
                 Link {
-                    class: "flex min-w-0 items-baseline gap-[5px] whitespace-nowrap text-[17px] font-extrabold text-white no-underline max-[800px]:block max-[800px]:text-[15px] max-[800px]:leading-[1.2]",
+                    class: "flex min-w-0 shrink-0 items-baseline gap-[5px] whitespace-nowrap text-[17px] font-extrabold text-white no-underline max-[800px]:block max-[800px]:text-[15px] max-[800px]:leading-[1.2]",
                     to: Route::Home {},
                     span {
                         class: "text-[#4b96ff] max-[800px]:block",
-                        "COSMolKit"
+                        "COSMol"
                     }
                     span {
                         class: "max-[800px]:block",
-                        "Tools Web"
+                        "Studio"
                     }
                 }
                 div {
-                    class: "flex items-center gap-6 max-[800px]:gap-3.5 max-[480px]:gap-[11px]",
+                    class: "flex items-center gap-6 max-[800px]:gap-3.5 max-[480px]:gap-[11px] max-[360px]:gap-2",
                     Link {
                         class: "whitespace-nowrap text-sm font-semibold text-[#9baabd] no-underline hover:text-white max-[800px]:text-xs",
                         to: Route::ToolDirectory {},

@@ -1,3 +1,5 @@
+mod protein_viewer;
+pub(crate) use protein_viewer::ProteinViewer;
 mod blog;
 mod check_pains;
 mod conformer_generator;
@@ -13,16 +15,7 @@ mod smiles_to_svg;
 mod tools;
 
 pub(crate) fn cosmolkit_display_version() -> &'static str {
-    cosmolkit::version().split(['-', '+']).next().unwrap()
-}
-
-#[cfg(test)]
-mod version_tests {
-    #[test]
-    fn public_version_omits_release_candidate_suffix() {
-        assert_eq!(super::cosmolkit_display_version(), "0.5.1");
-        assert_eq!(cosmolkit::version(), "0.5.1-rc.3");
-    }
+    cosmolkit::version()
 }
 
 pub(crate) use blog::{
@@ -40,3 +33,11 @@ pub(crate) use molecular_properties::MolecularProperties;
 pub(crate) use smiles_canonicalizer::SmilesCanonicalizer;
 pub(crate) use smiles_to_svg::SmilesToSvg;
 pub(crate) use tools::ToolDirectory;
+
+#[cfg(test)]
+mod version_tests {
+    #[test]
+    fn public_version_matches_dependency() {
+        assert_eq!(super::cosmolkit_display_version(), "0.6.2");
+    }
+}

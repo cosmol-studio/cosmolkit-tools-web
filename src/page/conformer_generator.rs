@@ -1,10 +1,10 @@
-use cosmol_viewer_core::{scene::Scene, shapes::Molecule as ViewerMolecule};
+use cosmol_viewer::{BallAndStick, Scene};
 use cosmolkit::{EmbedParams, MolBlockWriteParams, Molecule, SdfFormat};
 use dioxus::prelude::*;
 
-use crate::component::{MdiIcon, Seo, ToastManager, icon::MDI_OPEN_IN_NEW};
 #[cfg(target_arch = "wasm32")]
-use crate::component::{Viewer, get_viewer};
+use crate::component::Viewer;
+use crate::component::{MdiIcon, Seo, ToastManager, icon::MDI_OPEN_IN_NEW};
 
 const CANVAS_ID: &str = "conformer-viewer-canvas";
 const DEFAULT_SMILES: &str = "CC(=O)Oc1ccccc1C(=O)O";
@@ -133,15 +133,31 @@ fn generate_conformer(
         .map_err(|error| format!("Could not write the generated SDF: {error}"))?;
     let pdb = super::molecular_io::to_pdb(&molecule)?;
 
-    let viewer_molecule = ViewerMolecule::from_sdf(&sdf)
-        .map_err(|error| format!("Could not prepare the 3D preview: {error}"))?
-        .centered()
-        .set_outline(true, "#ffffff", 0.035);
-    let center = viewer_molecule.get_center();
     let mut scene = Scene::new();
     scene.set_scale(0.96);
-    scene.recenter(center);
-    scene.add_shape(viewer_molecule);
+    scene
+        .recenter_on(&molecule)
+        .and_then(|()| scene.add((&molecule, BallAndStick::default().outline("#ffffff", 0.035))))
+        .map_err(|error| format!("Could not prepare the 3D preview: {error}"))?;
+    let center = scene
+        .scene_center
+        .map(|coordinate| coordinate * scene.scale);
+    let radius = scene
+        .get_instances_grouped()
+        .spheres
+        .iter()
+        .map(|atom| {
+            let distance_squared: f32 = atom
+                .position
+                .into_iter()
+                .zip(center)
+                .map(|(position, origin)| (position - origin).powi(2))
+                .sum();
+            distance_squared.sqrt() + atom.radius
+        })
+        .fold(1.0_f32, f32::max);
+    // Leave room for the molecule on phone canvases that are taller than they are wide.
+    scene.set_camera_view(0.0, 0.0, 0.0, radius * 6.5, [0.0; 3], 30.0);
     scene.set_background_color("#07111f");
     scene.set_zoom_disabled(true);
 
@@ -158,14 +174,6 @@ fn generate_conformer(
         },
         scene,
     ))
-}
-
-#[cfg(target_arch = "wasm32")]
-fn empty_scene() -> Scene {
-    let mut scene = Scene::new();
-    scene.set_background_color("#07111f");
-    scene.set_zoom_disabled(true);
-    scene
 }
 
 fn data_url(mime: &str, content: &str) -> String {
@@ -221,12 +229,13 @@ fn start_generation(
     mut toast: ToastManager,
 ) {
     busy.set(true);
-    wasm_bindgen_futures::spawn_local(async move {
+    spawn(async move {
         gloo_timers::future::TimeoutFuture::new(16).await;
         let generated = generate_conformer(&smiles, preset, seed, add_hydrogens);
+        let viewer = viewer.peek().clone();
         let output = match generated {
-            Ok((output, scene)) => match viewer.read().as_ref() {
-                Some(viewer) => viewer.update_scene(&scene).map(|()| output),
+            Ok((output, scene)) => match viewer {
+                Some(viewer) => viewer.render_scene(scene).await.map(|()| output),
                 None => Err("The 3D viewer is still starting. Try again in a moment.".to_string()),
             },
             Err(error) => Err(error),
@@ -276,31 +285,25 @@ pub fn ConformerGenerator() -> Element {
     let mut viewer: Signal<Option<Viewer>> = use_signal(|| None);
 
     #[cfg(target_arch = "wasm32")]
-    use_effect(move || {
-        wasm_bindgen_futures::spawn_local(async move {
-            match get_viewer(empty_scene(), CANVAS_ID).await {
-                Ok(initialized) => {
-                    viewer.set(Some(initialized));
-                    start_generation(
-                        DEFAULT_SMILES.to_string(),
-                        EmbedPreset::EtkdgV3,
-                        61453,
-                        true,
-                        busy,
-                        result,
-                        viewer,
-                        toast,
-                    );
-                }
-                Err(error) => {
-                    result.set(Some(Err(format!(
-                        "Could not start the 3D viewer: {error:?}"
-                    ))));
-                    busy.set(false);
-                }
-            }
-        });
-    });
+    let mut mount_viewer = move || match Viewer::for_canvas(CANVAS_ID) {
+        Ok(initialized) => {
+            viewer.set(Some(initialized));
+            start_generation(
+                DEFAULT_SMILES.to_string(),
+                EmbedPreset::EtkdgV3,
+                61453,
+                true,
+                busy,
+                result,
+                viewer,
+                toast,
+            );
+        }
+        Err(error) => {
+            result.set(Some(Err(error)));
+            busy.set(false);
+        }
+    };
 
     #[cfg(not(target_arch = "wasm32"))]
     use_effect(move || {
@@ -436,7 +439,14 @@ pub fn ConformerGenerator() -> Element {
                             }
 
                             div { class: "relative min-h-0 overflow-hidden bg-[#07111f]",
-                                canvas { id: CANVAS_ID, class: "block h-full w-full touch-none" }
+                                canvas {
+                                    id: CANVAS_ID,
+                                    class: "block h-full w-full touch-none",
+                                    onmounted: move |_| {
+                                        #[cfg(target_arch = "wasm32")]
+                                        mount_viewer();
+                                    },
+                                }
                                 if busy() {
                                     div { class: "absolute inset-0 grid place-items-center bg-[#07111f]/85",
                                         div { class: "text-center",
@@ -528,13 +538,9 @@ mod tests {
             for (name, smiles) in EXAMPLES {
                 let (result, scene) = generate_conformer(smiles, preset, 61453, true)
                     .unwrap_or_else(|error| panic!("{name} / {}: {error}", preset.id()));
-                let cosmol_viewer_core::Shape::Molecules(preview) = &scene.unnamed_shapes[0] else {
-                    panic!("missing molecular preview");
-                };
-                assert_eq!(preview.atom_posits.len(), result.atom_count);
-                assert_eq!(preview.bond_indices.len(), result.bond_count);
-                assert!(preview.atom_posits.iter().all(|point| point.is_finite()));
-                assert!(preview.atom_posits.iter().any(|point| point.length() > 0.5));
+                let preview = scene.get_instances_grouped();
+                assert_eq!(preview.spheres.len(), result.atom_count);
+                assert!(preview.sticks.len() >= 2 * result.bond_count);
                 let sdf = Molecule::from_sdf_with_params(
                     &result.sdf,
                     &cosmolkit::SdfReadParams {
@@ -546,13 +552,11 @@ mod tests {
                 assert_eq!(sdf.num_atoms(), result.atom_count);
                 assert_eq!(sdf.num_bonds(), result.bond_count);
                 let coords = sdf.conformers_3d()[0].coordinates();
-                for index in 1..coords.len() {
-                    let expected = (0..3)
-                        .map(|axis| (coords[index][axis] - coords[0][axis]).powi(2))
-                        .sum::<f64>()
-                        .sqrt();
-                    let actual = preview.atom_posits[index].distance(preview.atom_posits[0]);
-                    assert!((expected - f64::from(actual)).abs() < 0.002);
+                for (position, atom) in coords.iter().zip(&preview.spheres) {
+                    for (expected, actual) in position.iter().zip(atom.position) {
+                        let unscaled = f64::from(actual) / f64::from(scene.scale);
+                        assert!((expected - unscaled).abs() < 0.002);
+                    }
                 }
                 let pdb = cosmolkit::BioStructure::from_pdb(&result.pdb).unwrap();
                 assert_eq!(pdb.num_atoms(), result.atom_count);
@@ -574,23 +578,17 @@ mod tests {
     }
 
     #[test]
-    fn precomputed_home_scene_is_compatible_with_the_viewer() {
-        let scene: Scene = postcard::from_bytes(include_bytes!(concat!(
-            env!("OUT_DIR"),
-            "/home_scene.postcard"
-        )))
-        .unwrap();
-        assert!(scene.transparent_background);
-        let cosmol_viewer_core::Shape::Molecules(molecule) = &scene.unnamed_shapes[0] else {
-            panic!("missing home molecule");
-        };
-        assert!(!molecule.bond_indices.is_empty());
-        assert!(molecule.atom_posits.iter().all(|point| point.is_finite()));
+    fn generated_conformer_scene_has_renderable_geometry() {
+        let (_, scene) = generate_conformer("CCO", EmbedPreset::EtkdgV3, 42, true).unwrap();
+        let geometry = scene.get_instances_grouped();
+        assert!(!geometry.sticks.is_empty());
+        assert!(!geometry.spheres.is_empty());
         assert!(
-            molecule
-                .atom_posits
+            geometry
+                .spheres
                 .iter()
-                .any(|point| point.length() > 0.5)
+                .flat_map(|atom| atom.position)
+                .all(f32::is_finite)
         );
     }
 }

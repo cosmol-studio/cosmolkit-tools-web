@@ -38,11 +38,11 @@ def validate_output(output_format: str, output: str) -> None:
         assert ("V3000" if "v3000" in output_format else "V2000") in output
         assert ("$$$$" in output) == output_format.startswith("sdf-")
         reader = Molecule.from_sdf if output_format.startswith("sdf-") else Molecule.from_mol
-        assert reader(output).num_atoms() > 0
+        assert reader(output).num_atoms > 0
     elif output_format == "smiles":
-        assert Molecule.from_smiles(output).num_atoms() > 0
+        assert Molecule.from_smiles(output).num_atoms > 0
     elif output_format == "pdb":
-        assert cosmolkit.BioStructure.from_pdb(output).num_atoms() > 0
+        assert cosmolkit.BioStructure.from_pdb(output).num_atoms > 0
 
 
 def test_format_converter(directory: Path) -> None:
@@ -51,18 +51,13 @@ def test_format_converter(directory: Path) -> None:
         fixture = ROOT / fixture
     examples = json.loads(fixture.read_text(encoding="utf-8"))
     assert len(examples) == 49
-    completed = unavailable = 0
+    completed = 0
     original = Path.cwd()
     try:
         os.chdir(directory)
         for example in examples:
             label = f"{example['input']} -> {example['output']}"
-            if not example["supported"]:
-                assert "does not expose Molecule-to-PDB export" in example["code"]
-                assert all(not line or line.startswith("#") for line in example["code"].splitlines())
-                print(f"{label}: unavailable in Python binding (explicit notice)")
-                unavailable += 1
-                continue
+            assert example["supported"], label
             scope: dict = {}
             exec(compile(example["code"], label, "exec"), scope)
             output = scope["output"]
@@ -73,8 +68,8 @@ def test_format_converter(directory: Path) -> None:
             print(f"{label}: passed")
     finally:
         os.chdir(original)
-    assert completed == 44 and unavailable == 5
-    print(f"converter: {completed} passed; {unavailable} explicitly unsupported")
+    assert completed == 49
+    print(f"converter: {completed} passed")
 
 
 def run_page_constant(page: str) -> dict:

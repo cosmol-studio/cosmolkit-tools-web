@@ -1,4 +1,5 @@
 use cosmolkit::{BioStructure, MolBlockWriteParams, Molecule, SdfFormat};
+use dioxus::html::{FileData, HasFileData};
 use dioxus::prelude::*;
 
 use super::conversion_routes::ConversionSlug;
@@ -9,6 +10,30 @@ use crate::component::{
 
 const MAX_INPUT_LENGTH: usize = 2_000_000;
 const DEFAULT_SMILES: &str = "CC(=O)Oc1ccccc1C(=O)O";
+
+fn imported_format(
+    name: &str,
+    size: u64,
+    current: InputFormat,
+) -> Result<InputFormat, &'static str> {
+    if size > MAX_INPUT_LENGTH as u64 {
+        return Err("File is too large (maximum 2 MB of text).");
+    }
+    let extension = name
+        .rsplit_once('.')
+        .map(|(_, ext)| ext.to_ascii_lowercase());
+    match extension.as_deref() {
+        Some("smi" | "smiles") => Ok(InputFormat::Smiles),
+        Some("mol") => Ok(InputFormat::Mol),
+        Some("sdf") => Ok(InputFormat::Sdf),
+        Some("mol2") => Ok(InputFormat::Mol2),
+        Some("pdb" | "ent") => Ok(InputFormat::Pdb),
+        Some("cif" | "mmcif") => Ok(InputFormat::Mmcif),
+        Some("xyz") => Ok(InputFormat::Xyz),
+        Some("txt") | None => Ok(current),
+        _ => Err("Unsupported file type. Choose a molecular file or plain text."),
+    }
+}
 
 #[derive(Clone, PartialEq)]
 pub(crate) struct FormatConverterPreset {
@@ -117,18 +142,6 @@ impl InputFormat {
             Self::Pdb => "Protein Data Bank",
             Self::Mmcif => "PDBx/mmCIF",
             Self::Xyz => "Coordinates only",
-        }
-    }
-
-    fn accept(self) -> &'static str {
-        match self {
-            Self::Smiles => ".smi,.smiles,.txt",
-            Self::Mol => ".mol",
-            Self::Sdf => ".sdf",
-            Self::Mol2 => ".mol2",
-            Self::Pdb => ".pdb,.ent",
-            Self::Mmcif => ".cif,.mmcif",
-            Self::Xyz => ".xyz",
         }
     }
 
@@ -470,11 +483,13 @@ fn python_string_literal(value: &str) -> String {
 }
 
 fn python_example(input: &str, input_format: InputFormat, output_format: OutputFormat) -> String {
-    if output_format == OutputFormat::Pdb {
+    if output_format == OutputFormat::Pdb
+        && matches!(input_format, InputFormat::Pdb | InputFormat::Mmcif)
+    {
         let reader = match input_format {
             InputFormat::Pdb => "from_pdb",
             InputFormat::Mmcif => "from_mmcif",
-            _ => return "# COSMolKit Python 0.5.1 does not expose Molecule-to-PDB export.\n# Use the browser download or select MOL/SDF for Python export.".to_string(),
+            _ => unreachable!(),
         };
         return format!(
             "from pathlib import Path\nfrom cosmolkit import BioStructure\n\nsource = {}\nstructure = BioStructure.{reader}(source)\noutput = structure.to_pdb()\n\nPath(\"molecule.pdb\").write_text(output, encoding=\"utf-8\")",
@@ -515,7 +530,7 @@ fn python_example(input: &str, input_format: InputFormat, output_format: OutputF
             PYTHON_PREPARE_2D,
             "output = mol_2d.to_sdf_2d_with_params(MolBlockWriteParams(format=SdfFormat.V3000))".to_string(),
         ),
-        OutputFormat::Pdb => unreachable!("PDB examples are handled above"),
+        OutputFormat::Pdb => ("", "output = mol.to_pdb()".to_string()),
         OutputFormat::Svg => (
             PYTHON_PREPARE_2D,
             "output = mol_2d.to_svg(width=720, height=480)".to_string(),
@@ -653,6 +668,7 @@ pub fn FormatConverter(#[props(default)] preset: Option<FormatConverterPreset>) 
     let mut output_format = use_signal(|| initial_output_format);
     let mut input = use_signal(move || initial_input);
     let mut uploaded_file = use_signal(|| None::<String>);
+    let mut import_revision = use_signal(|| 0_u64);
     let result = use_signal(move || initial_result);
     let toast = use_context::<ToastManager>();
     let cosmolkit_version = super::cosmolkit_display_version();
@@ -661,6 +677,50 @@ pub fn FormatConverter(#[props(default)] preset: Option<FormatConverterPreset>) 
         && output_for_input(input_format()).is_some()
         && result.read().is_ok();
     let page = active_preset();
+    let import_files = use_callback(move |files: Vec<FileData>| {
+        if files.is_empty() {
+            return;
+        }
+        let revision = import_revision() + 1;
+        import_revision.set(revision);
+        let mut toast = toast;
+        if files.len() != 1 {
+            toast.error("Import one molecular file at a time.");
+            return;
+        }
+        let file = files.into_iter().next().unwrap();
+        let name = file.name();
+        let format = match imported_format(&name, file.size(), input_format()) {
+            Ok(format) => format,
+            Err(message) => {
+                toast.error(message);
+                return;
+            }
+        };
+        spawn(async move {
+            let content = file.read_string().await;
+            // A later import, edit, or example selection takes precedence over this read.
+            if import_revision() != revision {
+                return;
+            }
+            match content {
+                Ok(content) if content.len() <= MAX_INPUT_LENGTH => {
+                    input_format.set(format);
+                    input_slug.set(format.source_slug().to_string());
+                    uploaded_file.set(Some(name));
+                    input.set(content.clone());
+                    run_conversion(content, format, output_format(), result);
+                    update_conversion_identity(
+                        format.source_slug(),
+                        output_format(),
+                        active_preset,
+                    );
+                }
+                Ok(_) => toast.error("File is too large (maximum 2 MB of text)."),
+                Err(error) => toast.error(format!("Could not read file: {error}")),
+            }
+        });
+    });
 
     rsx! {
         Seo {
@@ -700,6 +760,7 @@ pub fn FormatConverter(#[props(default)] preset: Option<FormatConverterPreset>) 
                                         class: "h-11 w-full cursor-pointer appearance-none rounded-md border border-[#2a3b52] bg-[#07111f] px-3 pr-12 text-[13px] font-semibold text-[#eaf1fa] outline-none hover:border-[#438ee9] focus:border-[#438ee9] focus:ring-[3px] focus:ring-[#3082ff1f]",
                                         value: input_format().id(),
                                         onchange: move |event| {
+                                            import_revision += 1;
                                             let format = InputFormat::from_id(&event.value());
                                             let example = match example_input(format) {
                                                 Ok(example) => example,
@@ -734,6 +795,7 @@ pub fn FormatConverter(#[props(default)] preset: Option<FormatConverterPreset>) 
                                     title: "Use the converted output as the new input",
                                     disabled: !can_swap,
                                     onclick: move |_| {
+                                        import_revision += 1;
                                         let next_input = {
                                             let current = result.read();
                                             let Ok(current) = &*current else { return };
@@ -793,29 +855,8 @@ pub fn FormatConverter(#[props(default)] preset: Option<FormatConverterPreset>) 
                                         input {
                                             class: "hidden",
                                             r#type: "file",
-                                            accept: input_format().accept(),
-                                            onchange: move |event| {
-                                                let files = event.files();
-                                                async move {
-                                                    let Some(file) = files.first() else { return };
-                                                    let name = file.name();
-                                                    match file.read_string().await {
-                                                        Ok(content) if content.len() <= MAX_INPUT_LENGTH => {
-                                                            uploaded_file.set(Some(name));
-                                                            input.set(content.clone());
-                                                            run_conversion(content, input_format(), output_format(), result);
-                                                        }
-                                                        Ok(_) => {
-                                                            let mut toast = toast;
-                                                            toast.error("File is too large (maximum 2 MB of text).");
-                                                        }
-                                                        Err(error) => {
-                                                            let mut toast = toast;
-                                                            toast.error(format!("Could not read file: {error}"));
-                                                        }
-                                                    }
-                                                }
-                                            },
+                                            accept: ".smi,.smiles,.txt,.mol,.sdf,.mol2,.pdb,.ent,.cif,.mmcif,.xyz",
+                                            onchange: move |event| import_files.call(event.files()),
                                         }
                                         "Choose file"
                                     }
@@ -829,7 +870,15 @@ pub fn FormatConverter(#[props(default)] preset: Option<FormatConverterPreset>) 
                                     value: "{input}",
                                     maxlength: MAX_INPUT_LENGTH,
                                     spellcheck: false,
+                                    onpaste: move |event| {
+                                        let files = event.files();
+                                        if !files.is_empty() {
+                                            event.prevent_default();
+                                            import_files.call(files);
+                                        }
+                                    },
                                     oninput: move |event| {
+                                        import_revision += 1;
                                         input.set(event.value());
                                         uploaded_file.set(None);
                                     },
@@ -839,6 +888,7 @@ pub fn FormatConverter(#[props(default)] preset: Option<FormatConverterPreset>) 
                                         r#type: "button",
                                         class: "cursor-pointer rounded-[5px] border border-[#30435b] bg-[#101e30] px-3 py-2 text-xs font-semibold text-[#b9c8da] hover:border-[#438ee9] hover:text-white",
                                         onclick: move |_| {
+                                            import_revision += 1;
                                             let example = match example_input(input_format()) {
                                                 Ok(example) => example,
                                                 Err(message) => {
@@ -996,6 +1046,58 @@ mod tests {
     use super::*;
 
     #[test]
+    fn imports_recognized_extensions_case_insensitively() {
+        for (extension, format) in [
+            ("smi", InputFormat::Smiles),
+            ("smiles", InputFormat::Smiles),
+            ("mol", InputFormat::Mol),
+            ("sdf", InputFormat::Sdf),
+            ("mol2", InputFormat::Mol2),
+            ("pdb", InputFormat::Pdb),
+            ("ent", InputFormat::Pdb),
+            ("cif", InputFormat::Mmcif),
+            ("mmcif", InputFormat::Mmcif),
+            ("xyz", InputFormat::Xyz),
+        ] {
+            assert_eq!(
+                imported_format(
+                    &format!("molecule.{}", extension.to_uppercase()),
+                    10,
+                    InputFormat::Smiles
+                ),
+                Ok(format)
+            );
+        }
+    }
+
+    #[test]
+    fn plain_text_import_preserves_selected_format() {
+        for name in ["molecule.txt", "molecule"] {
+            assert_eq!(
+                imported_format(name, 10, InputFormat::Mol),
+                Ok(InputFormat::Mol)
+            );
+        }
+    }
+
+    #[test]
+    fn rejects_oversized_and_unsupported_files_before_reading() {
+        assert!(
+            imported_format(
+                "molecule.sdf",
+                MAX_INPUT_LENGTH as u64 + 1,
+                InputFormat::Smiles
+            )
+            .is_err()
+        );
+        assert_eq!(
+            imported_format("molecule.sdf", MAX_INPUT_LENGTH as u64, InputFormat::Smiles),
+            Ok(InputFormat::Sdf)
+        );
+        assert!(imported_format("image.png", 10, InputFormat::Smiles).is_err());
+    }
+
+    #[test]
     fn converts_smiles_to_v2000_mol() {
         let output = convert("CCO", InputFormat::Smiles, OutputFormat::MolV2000).unwrap();
         assert!(output.content.contains("V2000"));
@@ -1087,8 +1189,7 @@ mod tests {
                 examples.push(serde_json::json!({
                     "input": input.id(), "output": output.id(),
                     "extension": output.extension(),
-                    "supported": output != OutputFormat::Pdb
-                        || matches!(input, InputFormat::Pdb | InputFormat::Mmcif),
+                    "supported": true,
                     "code": python_example(&source, input, output),
                 }));
             }
@@ -1103,7 +1204,7 @@ mod tests {
             if matches!(input, InputFormat::Pdb | InputFormat::Mmcif) {
                 assert!(code.contains("structure.to_pdb()"));
             } else {
-                assert!(code.contains("does not expose Molecule-to-PDB export"));
+                assert!(code.contains("output = mol.to_pdb()"));
             }
             assert!(!code.contains("to_pdb_block"));
         }

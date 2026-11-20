@@ -1,6 +1,6 @@
 # Development
 
-COSMolKit Tools uses Dioxus 0.7.10 and targets Rust/WebAssembly for the browser. Keep the Dioxus CLI and crate versions aligned.
+COSMolKit Tools uses Dioxus 0.8.0-alpha.3 and targets Rust/WebAssembly for the browser. Keep the Dioxus CLI and crate versions aligned. `Cargo.toml` pins the exact prerelease versions.
 
 ## Local development
 
@@ -8,11 +8,11 @@ Install the WebAssembly target and Dioxus CLI, then start the browser developmen
 
 ```bash
 rustup target add wasm32-unknown-unknown
-cargo install dioxus-cli --version 0.7.10 --locked
+cargo install dioxus-cli --version 0.8.0-alpha.3 --locked
 dx serve --web
 ```
 
-Normal `dx serve --web` development builds only the browser client. To test route-level WASM chunks locally, enable the production splitting feature:
+Normal `dx serve --web` development builds only the browser client. To test route-level WASM chunks locally, first install the patched CLI described below, then enable the production splitting feature:
 
 ```bash
 dx serve --web --features wasm-split --wasm-split
@@ -34,16 +34,58 @@ cargo test
 cargo clippy --all-targets -- -D warnings
 ```
 
+With a dev server running and Playwright available, run `node scripts/test_converter_import.cjs`
+to check native text paste/undo, clipboard files, file selection, format inference, size/type
+validation, competing imports, and mobile layout. Set `TEST_BASE_URL` for the server URL
+(default `http://127.0.0.1:8090`). Optional `PLAYWRIGHT_MODULE` and `CHROMIUM_PATH` select
+an existing Playwright installation and Chromium binary; `SCREENSHOT_DIR` saves desktop/mobile captures.
+
+`node scripts/test_homepage.cjs` checks the home page at six viewport sizes, protein preview
+interaction, motion preferences, application preview dialogs, anchors, and tool navigation. Its default `TEST_BASE_URL`
+is `http://127.0.0.1:8091/`; screenshots go to `target/home-review` unless `SCREENSHOT_DIR`
+is set. It accepts the same Playwright and Chromium path overrides.
+Optionally set `AXE_SCRIPT` to a local `axe-core/axe.min.js` to include desktop/mobile
+WCAG A/AA accessibility checks without adding a runtime dependency.
+
+`node scripts/test_protein_viewer.cjs` checks live RCSB downloads, example selection,
+invalid IDs, missing entries, network failures, protein cartoons, SES/SAS surfaces,
+file imports, coloring, mobile layout, and renderer remounting.
+It defaults to `http://127.0.0.1:8094` and accepts `TEST_BASE_URL`,
+`PLAYWRIGHT_MODULE`, and `CHROMIUM_PATH`. Set `PROTEIN_CIF_FIXTURE` to an mmCIF
+file to also exercise mmCIF upload. Screenshots go to `target/protein-review`.
+The bundled crambin example is the public RCSB PDB entry 1CRN.
+
+The home preview and its transparent poster `assets/home/ubiquitin-viewer.png` both render
+the bundled [ubiquitin coordinates from RCSB PDB](https://www.rcsb.org/structure/1UBQ)
+(`assets/proteins/1ubq.pdb`) with COSMol Viewer.
+To regenerate the poster with the Viewer Python bindings, load the PDB with
+`cosmolkit.Protein.from_pdb` and add the protein with both `Cartoon().rainbow_residues()`
+and `Surface().configure(grid_spacing=0.85).color("#a2ceff").opacity(0.26)`.
+Center with `scene.recenter_on(protein)`, apply the camera from `home_protein_scene`
+in `src/page/home.rs`, and save a 1200×800 image with a transparent background.
+
 The Python example regression script checks the COSMolKit package version, every Format Converter input/output combination, and the examples for SMILES to SVG, molecular properties, and SMILES canonicalization. Run it with the repository's `COS` Conda environment:
 
 ```powershell
 conda activate COS
+python -m pip install cosmolkit==0.6.2
+$env:COSMOLKIT_PYTHON_FIXTURES = 'target/python-examples.json'
+cargo test --locked export_python_examples
 python scripts/test_python_examples.py
 ```
 
 ## Production static build
 
 Production uses Dioxus static site generation so every public route contains its metadata, heading, and useful page text before WebAssembly loads. The deployed output remains a static Cloudflare Pages site.
+
+WASM splitting still requires the live-data protection from [DioxusLabs/dioxus#5772](https://github.com/DioxusLabs/dioxus/pull/5772). CI applies `patches/dioxus-wasm-split-live-data.patch` to the alpha.3 source commit. Reproduce the patched CLI from the repository root in Bash.
+
+```bash
+git clone https://github.com/DioxusLabs/dioxus target/dioxus-cli-source
+git -C target/dioxus-cli-source checkout --detach cb27832398e8a3fa30a0fc8d6917c6d8a86fa71a
+git -C target/dioxus-cli-source apply ../../patches/dioxus-wasm-split-live-data.patch
+cargo install --path target/dioxus-cli-source/packages/cli --locked --force
+```
 
 ```bash
 dx build --release --web --fullstack true --ssg --features "ssg wasm-split" --wasm-split --force-sequential --debug-symbols false
@@ -57,9 +99,9 @@ Route metadata is declared explicitly with the small `Seo` component at the top 
 
 The project-level `ssg` feature is an empty compile-time marker. Dioxus CLI enables the existing `server` feature only for its temporary native prerender target, while the WASM target remains an ordinary Web client with route-level splitting. `--fullstack true` is required for that native renderer; it does not add a server to the deployed site.
 
-Dioxus 0.7.10 cannot currently hydrate route-split output correctly ([DioxusLabs/dioxus#4631](https://github.com/DioxusLabs/dioxus/issues/4631)). The split client replaces the prerendered mount after WebAssembly starts instead of hydrating it. Revisit this workaround after the upstream issue is fixed.
+The split client keeps the existing workaround for [DioxusLabs/dioxus#4631](https://github.com/DioxusLabs/dioxus/issues/4631). It replaces the prerendered mount after WebAssembly starts.
 
-Use `dx build --ssg` for prerendering. In Dioxus CLI 0.7.10, `dx bundle --ssg` does not invoke the SSG step. The production build runs sequentially so the client bundle and route chunks are complete before the native renderer writes the final HTML.
+Use `dx build --ssg` for prerendering, matching CI. The production build runs sequentially so the client bundle and route chunks are complete before the native renderer writes the final HTML.
 
 ## Adding a public route
 

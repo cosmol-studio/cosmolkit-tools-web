@@ -14,4 +14,4 @@ pub(crate) use toast::{ToastManager, ToastProvider};
 #[cfg(target_arch = "wasm32")]
 mod viewer;
 #[cfg(target_arch = "wasm32")]
-pub(crate) use viewer::{Viewer, WasmLogger, get_viewer};
+pub(crate) use viewer::Viewer;

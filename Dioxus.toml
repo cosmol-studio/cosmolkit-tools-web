@@ -3,7 +3,7 @@
 [web.app]
 
 # HTML title tag content
-title = "COSMolKit — Browser-Native Cheminformatics Powered by Rust"
+title = "COSMol Studio — Browser-Native Rust Cheminformatics"
 
 # include `assets` in web platform
 [web.resource]

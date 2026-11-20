@@ -23,7 +23,7 @@ ARTICLE_RESOURCE_LINKS = {
     "Python package": "https://pypi.org/project/cosmolkit/",
 }
 PAGES = {
-    "/": "COSMolKit — Browser-Native Cheminformatics Powered by Rust",
+    "/": "COSMol Studio — Browser-Native Rust Cheminformatics",
     "/tools": "Browser-Based Cheminformatics Tools Powered by Rust — COSMolKit",
     "/smiles-to-svg": "SMILES to SVG — Molecular Structure Renderer | COSMolKit",
     "/format-converter": "Molecular Format Converter — SDF, SMILES, MOL2, PDB | COSMolKit",
@@ -67,6 +67,7 @@ PAGES = {
     "/xyz-to-sdf-v3000": "XYZ to SDF V3000 Converter Online — Powered by Rust | COSMolKit",
     "/xyz-to-pdb": "XYZ to PDB Converter Online — Powered by Rust | COSMolKit",
     "/conformer-generator": "SMILES to 3D Conformer — Browser ETKDG Generator | COSMolKit",
+    "/protein-viewer": "Protein Structure Viewer — PDB & mmCIF in Your Browser | COSMolKit",
     "/inchi": "InChI Converter — InChI, InChIKey & Molecular Structure | COSMolKit",
     "/molecular-properties": "Molecular Properties Calculator — MW, TPSA, logP | COSMolKit",
     "/smiles-canonicalizer": "SMILES Canonicalizer — Canonical & Isomeric SMILES | COSMolKit",
