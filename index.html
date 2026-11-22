@@ -97,7 +97,8 @@
             }
         </style>
     </head>
-    <body>
+    <!-- Keep the shared footer below split route content that is mounted later. -->
+    <body class="[&>#main]:flex [&>#main]:flex-col [&>#main>footer]:order-last">
         <div id="main">
             <div id="initial-template-loader" role="status" aria-live="polite" aria-label="Loading COSMolKit Tools">
                 <div class="initial-loader-content">

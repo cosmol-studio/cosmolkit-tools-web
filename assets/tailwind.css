@@ -3441,6 +3441,21 @@
       padding-left: calc(var(--spacing) * 6);
     }
   }
+  .\[\&\>\#main\]\:flex {
+    &>#main {
+      display: flex;
+    }
+  }
+  .\[\&\>\#main\]\:flex-col {
+    &>#main {
+      flex-direction: column;
+    }
+  }
+  .\[\&\>\#main\>footer\]\:order-last {
+    &>#main>footer {
+      order: 9999;
+    }
+  }
 }
 @property --tw-translate-x {
   syntax: "*";

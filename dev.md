@@ -68,7 +68,7 @@ The Python example regression script checks the COSMolKit package version, every
 
 ```powershell
 conda activate COS
-python -m pip install cosmolkit==0.6.2
+python -m pip install cosmolkit==0.6.3
 $env:COSMOLKIT_PYTHON_FIXTURES = 'target/python-examples.json'
 cargo test --locked export_python_examples
 python scripts/test_python_examples.py

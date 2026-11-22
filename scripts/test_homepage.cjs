@@ -101,6 +101,27 @@ async function waitForProteinFrame(page, canvas) {
     }
 
     await page.setViewportSize({ width: 1440, height: 900 });
+    const readHomeLayout = () => page.locator('#home-page').evaluate(home => {
+      const footer = document.querySelector('#main > footer');
+      const bounds = home.getBoundingClientRect();
+      return {
+        top: bounds.top + window.scrollY,
+        footerFollowsHome: Boolean(footer && footer.getBoundingClientRect().top >= bounds.bottom),
+      };
+    });
+    const expectedLayout = { top: 0, footerFollowsHome: true };
+    assert.deepEqual(await readHomeLayout(), expectedLayout);
+    for (const returnHome of [
+      () => page.locator('header nav a[href="/"]').click(),
+      () => page.goBack(),
+    ]) {
+      await page.locator('#capabilities a[href="/smiles-to-svg"]').click();
+      await page.locator('#svg-output img').waitFor();
+      await returnHome();
+      await canvas.waitFor({ state: 'visible' });
+      assert.deepEqual(await readHomeLayout(), expectedLayout, 'Returning from SMILES to SVG must keep the footer below the homepage');
+    }
+
     const opener = page.locator('#featured-applications').getByRole('button', { name: 'Preview Protein-Ligand Interactions', exact: true });
     await opener.click();
     const dialog = page.locator('#home-preview-dialog');
@@ -160,7 +181,7 @@ async function waitForProteinFrame(page, canvas) {
     }
     assert.deepEqual(errors, []);
     assert.deepEqual(layoutIssues, [], 'Responsive layout regressions');
-    console.log('PASS: real protein preview, drag rotation, reduced motion, six viewports, application preview dialogs, anchors, and tool navigation.');
+    console.log('PASS: real protein preview, drag rotation, reduced motion, six viewports, application preview dialogs, anchors, and tool navigation including the return from SMILES to SVG.');
   } finally {
     await browser.close();
   }
