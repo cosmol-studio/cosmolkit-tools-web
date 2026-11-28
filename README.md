@@ -22,7 +22,7 @@ Browse the complete directory at [tools.cosmol.org/tools](https://tools.cosmol.o
 
 COSMolKit Tools brings together three focused open-source Rust projects:
 
-This project pins COSMolKit and COSMol Viewer to **0.6.3** on crates.io. The Python examples use `cosmolkit==0.6.3`. The browser tools compile the Rust dependencies to WebAssembly.
+This project pins COSMolKit and COSMol Viewer to **0.6.4** on crates.io. The Python examples use `cosmolkit==0.6.4`. The browser tools compile the Rust dependencies to WebAssembly.
 
 - [COSMolKit](https://github.com/cosmol-studio/COSMolKit) provides molecular graphs, cheminformatics algorithms, format readers and writers, descriptors, coordinates, SMILES, and InChI.
 - [COSMol-viewer](https://github.com/cosmol-studio/COSMol-viewer) provides interactive molecular and structural biology visualization, including the 3D conformer preview.

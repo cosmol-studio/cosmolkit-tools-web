@@ -135,9 +135,10 @@ fn generate_conformer(
 
     let mut scene = Scene::new();
     scene.set_scale(0.96);
+    let style = BallAndStick::default().silhouettes("#ffffff", 1.0);
     scene
         .recenter_on(&molecule)
-        .and_then(|()| scene.add((&molecule, BallAndStick::default().outline("#ffffff", 0.035))))
+        .and_then(|()| scene.add((&molecule, style)))
         .map_err(|error| format!("Could not prepare the 3D preview: {error}"))?;
     let center = scene
         .scene_center

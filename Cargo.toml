@@ -7,9 +7,9 @@ build = "build.rs"
 
 [dependencies]
 base64 = "0.23.1"
-cosmol_viewer = "=0.6.3"
+cosmol_viewer = "=0.6.4"
 # Keep tool capabilities explicit; the default `full` includes unused workflows.
-cosmolkit = { version = "=0.6.3", default-features = false, features = [
+cosmolkit = { version = "=0.6.4", default-features = false, features = [
     "cap-bio",
     "cap-conformer",
     "cap-depict",
@@ -20,7 +20,7 @@ cosmolkit = { version = "=0.6.3", default-features = false, features = [
     "cap-kekulize",
     "cap-smiles",
 ] }
-cosmolkit-io = { version = "=0.6.3", default-features = false, features = ["molecule"] }
+cosmolkit-io = { version = "=0.6.4", default-features = false, features = ["molecule"] }
 dioxus = { version = "=0.8.0-alpha.3", features = ["router"] }
 dioxus-router = { version = "=0.8.0-alpha.3", optional = true }
 web-time = "1.1.0"

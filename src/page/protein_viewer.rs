@@ -399,7 +399,7 @@ pub fn ProteinViewer() -> Element {
                     div { h2 { class: "text-base text-white", "From coordinates to structure" } p { "Cartoons show the protein backbone and assigned secondary structure. This viewer needs three-dimensional coordinates, not a FASTA sequence. Ligands and waters are not displayed in this protein-only view." } }
                     div { h2 { class: "text-base text-white", "Surface preview" } p { "Surface generation uses a 1.4 Å solvent probe and a 1 Å preview grid. Large structures may take longer; use Cartoon for larger proteins. Up to 10,000 residues, or 10,000 atoms for surfaces." } }
                 }
-                p { class: "mt-5 text-xs text-[#718299]", "Example: crambin (1CRN), from the ", a { href: "https://www.rcsb.org/structure/1CRN", target: "_blank", rel: "noreferrer", class: "text-[#7ab5ff]", "RCSB Protein Data Bank" }, ". Powered by COSMolKit {cosmolkit_version} and COSMol Viewer 0.6.3." }
+                p { class: "mt-5 text-xs text-[#718299]", "Example: crambin (1CRN), from the ", a { href: "https://www.rcsb.org/structure/1CRN", target: "_blank", rel: "noreferrer", class: "text-[#7ab5ff]", "RCSB Protein Data Bank" }, ". Powered by COSMolKit {cosmolkit_version} and COSMol Viewer 0.6.4." }
             }
         }
     }

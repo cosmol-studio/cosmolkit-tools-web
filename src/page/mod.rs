@@ -38,6 +38,6 @@ pub(crate) use tools::ToolDirectory;
 mod version_tests {
     #[test]
     fn public_version_matches_dependency() {
-        assert_eq!(super::cosmolkit_display_version(), "0.6.3");
+        assert_eq!(super::cosmolkit_display_version(), "0.6.4");
     }
 }
