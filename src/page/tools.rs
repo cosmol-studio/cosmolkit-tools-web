@@ -10,7 +10,7 @@ pub fn ToolDirectory() -> Element {
     rsx! {
         Seo {
             title: "Browser-Based Cheminformatics Tools Powered by Rust — COSMolKit",
-            description: "Use browser-based molecular tools powered by COSMolKit's Rust cheminformatics core for format conversion, SVG depiction, conformers, InChI, descriptors, and PAINS screening.",
+            description: "Use COSMolKit's browser-based Rust cheminformatics tools for format conversion, SVG depiction, 3D conformers, InChI, descriptors, and PAINS screening.",
             canonical: "https://tools.cosmol.org/tools",
         }
         div { class: "min-h-screen uu-backdrop m-0 pt-[74px]",

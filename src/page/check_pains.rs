@@ -72,7 +72,7 @@ pub fn CheckPains() -> Element {
     rsx! {
         Seo {
             title: "Check PAINS — Screen SMILES for PAINS Alerts | COSMolKit",
-            description: "Screen SMILES against the PAINS A, B and C catalogs directly in your browser. See matched rules, catalog families, and atom indices.",
+            description: "Screen SMILES for PAINS A, B and C alerts with COSMolKit's Rust cheminformatics tools. See matched rules and atom indices in your browser.",
             canonical: "https://tools.cosmol.org/check-pains",
         }
         div { class: "min-h-screen uu-backdrop m-0 pt-[74px]",
