@@ -9,8 +9,15 @@ Install the WebAssembly target and Dioxus CLI, then start the browser developmen
 ```bash
 rustup target add wasm32-unknown-unknown
 cargo install dioxus-cli --version 0.8.0-alpha.3 --locked
+python -m pip install cosmolkit==0.6.5 cosmol-viewer==0.6.5
+python scripts/render_lysozyme.py
 dx serve --web
 ```
+
+The Molecular Viewer card is rendered from [RCSB PDB entry 1LYZ](https://www.rcsb.org/structure/1LYZ).
+The script writes `assets/home/lysozyme-viewer.png` for Dioxus to package. On headless Linux,
+run it with `LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a python scripts/render_lysozyme.py`.
+CI renders the card before building the site.
 
 Normal `dx serve --web` development builds only the browser client. To test route-level WASM chunks locally, first install the patched CLI described below, then enable the production splitting feature:
 

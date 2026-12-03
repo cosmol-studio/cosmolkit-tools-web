@@ -567,8 +567,9 @@ fn home_showcases_real_tools_and_an_experimental_structure() {
     assert!(source.contains("CONCEPT PREVIEW"));
     assert!(source.contains("Coming soon"));
     assert!(source.contains("not calculated molecular data"));
+    assert!(source.contains("lysozyme-viewer.png"));
+    assert!(Path::new("assets/proteins/1lyz.pdb").is_file());
     for name in [
-        "lysozyme-viewer.png",
         "interaction-diagram-concept.png",
         "molecular-utilities-concept.png",
     ] {

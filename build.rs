@@ -7,6 +7,7 @@ use pulldown_cmark::{Options, Parser, html};
 
 fn main() {
     println!("cargo:rerun-if-changed=build.rs");
+    println!("cargo:rerun-if-changed=assets/home");
     println!("cargo:rerun-if-changed=content/articles.json");
     println!("cargo:rerun-if-changed=content/rust-cheminformatics.md");
     println!("cargo:rerun-if-changed=content/rust-cheminformatics-state-management.md");

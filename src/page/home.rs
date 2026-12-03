@@ -12,7 +12,7 @@ use crate::{
     route::Route,
 };
 
-const VIEWER_IMAGE: Asset = asset!(
+const VIEWER_IMAGE: Option<Asset> = option_asset!(
     "/assets/home/lysozyme-viewer.png",
     AssetOptions::image()
         .with_jpg()
@@ -63,9 +63,9 @@ impl PreviewKind {
             Self::Viewer => "Molecular Viewer",
         }
     }
-    fn image(self) -> Asset {
+    fn image(self) -> Option<Asset> {
         match self {
-            Self::Interaction => INTERACTION_IMAGE,
+            Self::Interaction => Some(INTERACTION_IMAGE),
             Self::Viewer => VIEWER_IMAGE,
         }
     }
@@ -120,8 +120,8 @@ pub fn Home() -> Element {
                     SectionHeading { title: "Featured Applications", description: "Practical tools for molecular science workflows.", tools_link: true }
                     div { class: "mt-6 grid grid-cols-3 gap-5 max-[760px]:grid-cols-1",
                         FeaturedApplication { title: "Molecular Viewer", description: "A closer look at proteins, ligands, and binding pockets in 3D.", image: VIEWER_IMAGE, image_alt: VIEWER_IMAGE_ALT, preview_kind: Some(PreviewKind::Viewer), onpreview: move |kind| preview.set(Some(kind)) }
-                        FeaturedApplication { title: "Molecular Utilities", description: "Convert formats, generate conformers, and calculate molecular properties.", image: UTILITIES_IMAGE, image_alt: "Molecular format conversion workflow concept", onpreview: move |kind| preview.set(Some(kind)) }
-                        FeaturedApplication { title: "Protein-Ligand Interactions", description: "Explore molecular contacts and the relationships behind binding.", image: INTERACTION_IMAGE, image_alt: "Protein-ligand interaction diagram concept", preview_kind: Some(PreviewKind::Interaction), onpreview: move |kind| preview.set(Some(kind)) }
+                        FeaturedApplication { title: "Molecular Utilities", description: "Convert formats, generate conformers, and calculate molecular properties.", image: Some(UTILITIES_IMAGE), image_alt: "Molecular format conversion workflow concept", onpreview: move |kind| preview.set(Some(kind)) }
+                        FeaturedApplication { title: "Protein-Ligand Interactions", description: "Explore molecular contacts and the relationships behind binding.", image: Some(INTERACTION_IMAGE), image_alt: "Protein-ligand interaction diagram concept", preview_kind: Some(PreviewKind::Interaction), onpreview: move |kind| preview.set(Some(kind)) }
                     }
                 }
             }
@@ -329,7 +329,7 @@ fn SectionHeading(
 fn FeaturedApplication(
     title: String,
     description: String,
-    image: Asset,
+    #[props(!optional)] image: Option<Asset>,
     image_alt: String,
     #[props(default)] preview_kind: Option<PreviewKind>,
     onpreview: EventHandler<PreviewKind>,
@@ -341,8 +341,10 @@ fn FeaturedApplication(
     };
     rsx! {
         article { class: "group flex min-w-0 flex-col overflow-hidden rounded-lg border border-[#2a3d55] bg-[#0c1a2b]/85 p-3 transition-colors hover:border-[#4d729e]",
-            div { class: "relative overflow-hidden rounded-[4px] bg-[#071426]",
-                img { src: image, alt: image_alt, width: 1536, height: 1024, loading: "lazy", class: "block aspect-[3/2] w-full object-contain transition-transform duration-500 group-hover:scale-[1.025] motion-reduce:transform-none" }
+            div { class: "relative aspect-[3/2] overflow-hidden rounded-[4px] bg-[#071426]",
+                if let Some(image) = image {
+                    img { src: image, alt: image_alt, width: 1536, height: 1024, loading: "lazy", class: "block aspect-[3/2] w-full object-contain transition-transform duration-500 group-hover:scale-[1.025] motion-reduce:transform-none" }
+                }
             }
             div { class: "flex flex-1 flex-col px-1 pb-1 pt-4",
                 span { class: if preview_kind.is_some() { "mb-2.5 self-start rounded-[4px] border border-[#c1aff0]/30 bg-[#20203c]/95 px-2 py-1 text-[10px] font-bold text-[#d0bdf6]" } else { "mb-2.5 self-start rounded-[4px] border border-[#8de4be]/40 bg-[#133529]/95 px-2 py-1 text-[10px] font-bold text-[#a0edc8]" },
@@ -475,7 +477,9 @@ fn PreviewDialog(kind: PreviewKind, onclose: EventHandler<()>) -> Element {
                     }
                     button { r#type: "button", autofocus: true, title: "Close preview", aria_label: "Close preview", class: "grid h-10 w-10 shrink-0 place-items-center rounded-md border border-[#3b506c] bg-transparent text-[#b9cde6] hover:bg-[#203956] focus-visible:outline-2 focus-visible:outline-[#8ec5ff]", onclick: move |_| close(), MdiIcon { size: 20, path: MDI_CLOSE } }
                 }
-                img { src: kind.image(), alt: image_alt, width: 1536, height: 1024, class: "block aspect-[3/2] max-h-[58svh] w-full object-contain bg-[#071426]" }
+                if let Some(image) = kind.image() {
+                    img { src: image, alt: image_alt, width: 1536, height: 1024, class: "block aspect-[3/2] max-h-[58svh] w-full object-contain bg-[#071426]" }
+                }
                 div { class: "flex flex-wrap items-center justify-between gap-4 p-5",
                     p { id: "home-preview-description", class: "m-0 max-w-[430px] text-xs leading-5 text-[#a9b9ce]", "{description}" }
                     if kind == PreviewKind::Viewer {

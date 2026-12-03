@@ -639,6 +639,12 @@ def main():
                 failures.append(f"{route}: incorrect selected output format")
         if route in ("/", "/tools") and "" in parser.image_sources:
             failures.append(f"{route}: contains an empty image source")
+        if route == "/" and not any(
+            Path(urlparse(source).path).name.startswith("lysozyme-viewer-")
+            and (public_dir / urlparse(source).path.lstrip("/")).is_file()
+            for source in parser.image_sources
+        ):
+            failures.append("/: missing the rendered Molecular Viewer card asset")
         if route == "/smiles-to-svg" and any(
             source.startswith("data:image/svg+xml") for source in parser.image_sources
         ):

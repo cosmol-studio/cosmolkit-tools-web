@@ -62,6 +62,19 @@ jobs:
           fi
           "$DIOXUS_CLI_ROOT/bin/dx" --version
 
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Render the Molecular Viewer card
+        env:
+          LIBGL_ALWAYS_SOFTWARE: '1'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgl1-mesa-dri libegl1 libglx-mesa0 libxkbcommon-x11-0 xvfb
+          python -m pip install cosmolkit==0.6.5 cosmol-viewer==0.6.5
+          xvfb-run -a python scripts/render_lysozyme.py
+
       - name: Dioxus Build
         run: |
           rm -rf target/dx/cosmolkit-tools-web/release/web/public deploy/web/public
