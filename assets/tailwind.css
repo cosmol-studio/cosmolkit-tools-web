@@ -418,6 +418,9 @@
   .aspect-\[3\/2\] {
     aspect-ratio: 3/2;
   }
+  .aspect-\[15\/11\] {
+    aspect-ratio: 15/11;
+  }
   .h-1\.5 {
     height: calc(var(--spacing) * 1.5);
   }
@@ -453,9 +456,6 @@
   }
   .h-16 {
     height: calc(var(--spacing) * 16);
-  }
-  .h-\[7px\] {
-    height: 7px;
   }
   .h-\[15px\] {
     height: 15px;
@@ -598,9 +598,6 @@
   .w-5 {
     width: calc(var(--spacing) * 5);
   }
-  .w-6 {
-    width: calc(var(--spacing) * 6);
-  }
   .w-7 {
     width: calc(var(--spacing) * 7);
   }
@@ -621,9 +618,6 @@
   }
   .w-16 {
     width: calc(var(--spacing) * 16);
-  }
-  .w-\[7px\] {
-    width: 7px;
   }
   .w-\[15px\] {
     width: 15px;
@@ -758,6 +752,9 @@
   .scroll-mt-24 {
     scroll-margin-top: calc(var(--spacing) * 24);
   }
+  .list-none {
+    list-style-type: none;
+  }
   .appearance-none {
     appearance: none;
   }
@@ -791,14 +788,8 @@
   .grid-cols-\[minmax\(0\,1fr\)_230px\] {
     grid-template-columns: minmax(0,1fr) 230px;
   }
-  .grid-cols-\[minmax\(0\,1fr\)_300px\] {
-    grid-template-columns: minmax(0,1fr) 300px;
-  }
   .grid-rows-\[auto_1fr\] {
     grid-template-rows: auto 1fr;
-  }
-  .grid-rows-\[auto_1fr_auto\] {
-    grid-template-rows: auto 1fr auto;
   }
   .grid-rows-\[auto_430px_auto_minmax\(220px\,1fr\)\] {
     grid-template-rows: auto 430px auto minmax(220px,1fr);
@@ -868,6 +859,13 @@
   }
   .gap-px {
     gap: 1px;
+  }
+  .space-y-2 {
+    :where(& > :not(:last-child)) {
+      --tw-space-y-reverse: 0;
+      margin-block-start: calc(calc(var(--spacing) * 2) * var(--tw-space-y-reverse));
+      margin-block-end: calc(calc(var(--spacing) * 2) * calc(1 - var(--tw-space-y-reverse)));
+    }
   }
   .gap-x-3 {
     column-gap: calc(var(--spacing) * 3);
@@ -1022,9 +1020,6 @@
   .border-\[\#4b4568\] {
     border-color: #4b4568;
   }
-  .border-\[\#5d5132\] {
-    border-color: #5d5132;
-  }
   .border-\[\#6ba6b580\] {
     border-color: #6ba6b580;
   }
@@ -1064,14 +1059,8 @@
   .border-\[\#514a32\] {
     border-color: #514a32;
   }
-  .border-\[\#554a2e\] {
-    border-color: #554a2e;
-  }
   .border-\[\#713d46\] {
     border-color: #713d46;
-  }
-  .border-\[\#806c37\] {
-    border-color: #806c37;
   }
   .border-\[\#23344a\] {
     border-color: #23344a;
@@ -1136,9 +1125,6 @@
   .border-\[\#c4a84e80\] {
     border-color: #c4a84e80;
   }
-  .border-\[\#d2a93f\] {
-    border-color: #d2a93f;
-  }
   .border-\[\#d5dde7\] {
     border-color: #d5dde7;
   }
@@ -1177,9 +1163,6 @@
   }
   .bg-\[\#0a1524\] {
     background-color: #0a1524;
-  }
-  .bg-\[\#0a1524\]\/80 {
-    background-color: color-mix(in oklab, #0a1524 80%, transparent);
   }
   .bg-\[\#0b1726\] {
     background-color: #0b1726;
@@ -1262,9 +1245,6 @@
   .bg-\[\#173c66\] {
     background-color: #173c66;
   }
-  .bg-\[\#211d14\] {
-    background-color: #211d14;
-  }
   .bg-\[\#216be0\] {
     background-color: #216be0;
   }
@@ -1331,9 +1311,6 @@
   .bg-\[\#241823\] {
     background-color: #241823;
   }
-  .bg-\[\#282315\] {
-    background-color: #282315;
-  }
   .bg-\[\#282416\] {
     background-color: #282416;
   }
@@ -1345,9 +1322,6 @@
   }
   .bg-\[\#b9a4ed\]\/5 {
     background-color: color-mix(in oklab, #b9a4ed 5%, transparent);
-  }
-  .bg-\[\#d2a93f\] {
-    background-color: #d2a93f;
   }
   .bg-\[\#e9eef4\] {
     background-color: #e9eef4;
@@ -1694,9 +1668,6 @@
   .text-\[\#8cc596\] {
     color: #8cc596;
   }
-  .text-\[\#8d805f\] {
-    color: #8d805f;
-  }
   .text-\[\#8dc0ff\] {
     color: #8dc0ff;
   }
@@ -1705,9 +1676,6 @@
   }
   .text-\[\#8ee0c4\] {
     color: #8ee0c4;
-  }
-  .text-\[\#8f8057\] {
-    color: #8f8057;
   }
   .text-\[\#8fa0b5\] {
     color: #8fa0b5;
@@ -1781,11 +1749,11 @@
   .text-\[\#8194ae\] {
     color: #8194ae;
   }
-  .text-\[\#8290a2\] {
-    color: #8290a2;
-  }
   .text-\[\#8495aa\] {
     color: #8495aa;
+  }
+  .text-\[\#52647a\] {
+    color: #52647a;
   }
   .text-\[\#68778a\] {
     color: #68778a;
@@ -1816,9 +1784,6 @@
   }
   .text-\[\#a99ac9\] {
     color: #a99ac9;
-  }
-  .text-\[\#a99b76\] {
-    color: #a99b76;
   }
   .text-\[\#ab9de0\] {
     color: #ab9de0;
@@ -1889,20 +1854,11 @@
   .text-\[\#d2b95e\] {
     color: #d2b95e;
   }
-  .text-\[\#d5e2f1\] {
-    color: #d5e2f1;
-  }
   .text-\[\#d6e2f0\] {
     color: #d6e2f0;
   }
   .text-\[\#d8c574\] {
     color: #d8c574;
-  }
-  .text-\[\#d8e0ea\] {
-    color: #d8e0ea;
-  }
-  .text-\[\#d9bd72\] {
-    color: #d9bd72;
   }
   .text-\[\#dbe5f2\] {
     color: #dbe5f2;
@@ -1979,12 +1935,6 @@
   .opacity-60 {
     opacity: 60%;
   }
-  .opacity-75 {
-    opacity: 75%;
-  }
-  .opacity-80 {
-    opacity: 80%;
-  }
   .opacity-100 {
     opacity: 100%;
   }
@@ -2022,9 +1972,6 @@
   }
   .invert {
     --tw-invert: invert(100%);
-    filter: var(--tw-blur,) var(--tw-brightness,) var(--tw-contrast,) var(--tw-grayscale,) var(--tw-hue-rotate,) var(--tw-invert,) var(--tw-saturate,) var(--tw-sepia,) var(--tw-drop-shadow,);
-  }
-  .filter {
     filter: var(--tw-blur,) var(--tw-brightness,) var(--tw-contrast,) var(--tw-grayscale,) var(--tw-hue-rotate,) var(--tw-invert,) var(--tw-saturate,) var(--tw-sepia,) var(--tw-drop-shadow,);
   }
   .backdrop-blur-md {
@@ -2459,6 +2406,21 @@
   .disabled\:opacity-50 {
     &:disabled {
       opacity: 50%;
+    }
+  }
+  .aria-pressed\:border-\[\#528cc2\] {
+    &[aria-pressed="true"] {
+      border-color: #528cc2;
+    }
+  }
+  .aria-pressed\:bg-\[\#142c49\] {
+    &[aria-pressed="true"] {
+      background-color: #142c49;
+    }
+  }
+  .aria-pressed\:text-\[\#e1efff\] {
+    &[aria-pressed="true"] {
+      color: #e1efff;
     }
   }
   .motion-reduce\:transform-none {
@@ -3492,6 +3454,11 @@
   syntax: "*";
   inherits: false;
 }
+@property --tw-space-y-reverse {
+  syntax: "*";
+  inherits: false;
+  initial-value: 0;
+}
 @property --tw-divide-y-reverse {
   syntax: "*";
   inherits: false;
@@ -3686,11 +3653,6 @@
   inherits: false;
   initial-value: solid;
 }
-@property --tw-space-y-reverse {
-  syntax: "*";
-  inherits: false;
-  initial-value: 0;
-}
 @keyframes spin {
   to {
     transform: rotate(360deg);
@@ -3707,6 +3669,7 @@
       --tw-rotate-z: initial;
       --tw-skew-x: initial;
       --tw-skew-y: initial;
+      --tw-space-y-reverse: 0;
       --tw-divide-y-reverse: 0;
       --tw-border-style: solid;
       --tw-leading: initial;
@@ -3752,7 +3715,6 @@
       --tw-ease: initial;
       --tw-content: "";
       --tw-outline-style: solid;
-      --tw-space-y-reverse: 0;
     }
   }
 }

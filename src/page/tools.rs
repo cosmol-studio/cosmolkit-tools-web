@@ -10,7 +10,7 @@ pub fn ToolDirectory() -> Element {
     rsx! {
         Seo {
             title: "Browser-Based Cheminformatics Tools Powered by Rust — COSMolKit",
-            description: "Use browser-based molecular tools powered by COSMolKit's Rust cheminformatics core for format conversion, SVG depiction, conformers, InChI, and descriptors.",
+            description: "Use browser-based molecular tools powered by COSMolKit's Rust cheminformatics core for format conversion, SVG depiction, conformers, InChI, descriptors, and PAINS screening.",
             canonical: "https://tools.cosmol.org/tools",
         }
         div { class: "min-h-screen uu-backdrop m-0 pt-[74px]",
@@ -24,8 +24,7 @@ pub fn ToolDirectory() -> Element {
                         }
                     }
                     div { class: "flex shrink-0 items-center gap-3 text-xs",
-                        span { class: "rounded-md border border-[#285b4d] bg-[#0d2923] px-2.5 py-1.5 font-semibold text-[#8ee0c4]", "7 available" }
-                        span { class: "text-[#718299]", "8 tools" }
+                        span { class: "rounded-md border border-[#285b4d] bg-[#0d2923] px-2.5 py-1.5 font-semibold text-[#8ee0c4]", "8 available" }
                     }
                 }
 
@@ -175,23 +174,23 @@ pub fn ToolDirectory() -> Element {
                     }
 
                     Link {
-                        class: "group flex min-h-[292px] flex-col rounded-lg border border-[#4b3f34] bg-[#0a1524]/80 p-5 no-underline transition-colors hover:border-[#806b45] hover:bg-[#0d1b2d]",
+                        class: "group flex min-h-[292px] flex-col rounded-lg border border-[#4b3f34] bg-[#0b1727] p-5 no-underline transition-colors hover:border-[#806b45] hover:bg-[#0d1b2d]",
                         to: crate::route::Route::CheckPains {},
                         div { class: "flex items-start justify-between gap-4",
                             div { class: "grid h-16 w-16 shrink-0 place-items-center rounded-lg border border-[#9b6b8080] bg-[#241823] p-2.5 text-[#c38da5]",
-                                FilterAlertCardIcon { class: "h-full w-full opacity-80", label: "Compound filter status" }
+                                FilterAlertCardIcon { class: "h-full w-full", label: "PAINS compound screening" }
                             }
-                            span { class: "rounded-[5px] border border-[#5d5132] bg-[#282315] px-2 py-1 text-[10px] font-bold text-[#d9bd72]", "CORE PENDING" }
+                            span { class: "rounded-[5px] border border-[#285b4d] bg-[#0d2923] px-2 py-1 text-[10px] font-bold text-[#8ee0c4]", "AVAILABLE" }
                         }
                         div { class: "mt-6",
                             span { class: "text-[10px] font-bold text-[#c38da5]", "COMPOUND FILTERS" }
-                            h2 { class: "mt-2 mb-2 text-lg font-bold text-[#d8e0ea]", "Check PAINS" }
-                            p { class: "m-0 text-[13px] leading-5 text-[#8290a2]",
+                            h2 { class: "mt-2 mb-2 text-lg font-bold text-white", "Check PAINS" }
+                            p { class: "m-0 text-[13px] leading-5 text-[#9caabd]",
                                 "Screen molecular structures for pan-assay interference compound patterns."
                             }
                         }
                         div { class: "mt-auto flex items-center justify-between border-t border-white/8 pt-4 text-xs font-semibold text-[#b5a26d]",
-                            span { "View status" }
+                            span { "Open tool" }
                             span { class: "text-base transition-transform group-hover:translate-x-1", ">" }
                         }
                     }

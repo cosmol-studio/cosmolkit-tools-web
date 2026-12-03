@@ -25,7 +25,7 @@ fn blog_publication_dates_and_headlines_come_from_article_metadata() {
     assert!(!blog.contains("published_at: \""));
 }
 
-const FINISHED_ROUTES: [(&str, &str); 10] = [
+const FINISHED_ROUTES: [(&str, &str); 11] = [
     ("/", "src/page/home.rs"),
     ("/tools", "src/page/tools.rs"),
     ("/protein-viewer", "src/page/protein_viewer.rs"),
@@ -35,6 +35,7 @@ const FINISHED_ROUTES: [(&str, &str); 10] = [
     ("/inchi", "src/page/inchi.rs"),
     ("/molecular-properties", "src/page/molecular_properties.rs"),
     ("/smiles-canonicalizer", "src/page/smiles_canonicalizer.rs"),
+    ("/check-pains", "src/page/check_pains.rs"),
     ("/ecosystem", "src/page/ecosystem.rs"),
 ];
 
@@ -180,7 +181,6 @@ fn indexnow_key_and_deployment_notification_are_configured() {
     assert!(workflow.contains("github.event_name == 'push'"));
     assert!(notifier.contains("https://api.indexnow.org/indexnow"));
     assert!(notifier.contains("sitemap_urls(args.sitemap)"));
-    assert!(!notifier.contains("/check-pains"));
 }
 
 #[test]
@@ -248,7 +248,7 @@ fn legacy_tool_routes_redirect_to_root_level_urls() {
 }
 
 #[test]
-fn sitemap_contains_each_finished_route_once_and_excludes_pains() {
+fn sitemap_contains_each_finished_route_once() {
     let sitemap =
         fs::read_to_string("deployment/public/sitemap.xml").expect("sitemap.xml should exist");
     let mut expected_urls = HashSet::new();
@@ -289,7 +289,6 @@ fn sitemap_contains_each_finished_route_once_and_excludes_pains() {
         );
     }
 
-    assert!(!sitemap.contains("/check-pains"));
     assert!(!sitemap.contains("https://tools.cosmol.org/tools/"));
     assert!(
         fs::read_to_string("deployment/public/404.html").is_ok(),
@@ -449,10 +448,7 @@ fn blog_index_matches_the_planned_non_batch_series() {
 
 #[test]
 fn every_public_route_declares_complete_metadata() {
-    let mut pages = FINISHED_ROUTES.to_vec();
-    pages.push(("/check-pains", "src/page/check_pains.rs"));
-
-    for (route, source_path) in pages {
+    for (route, source_path) in FINISHED_ROUTES {
         assert!(Path::new(source_path).exists(), "missing {source_path}");
         let source = fs::read_to_string(source_path).expect("page source should be readable");
         assert_eq!(
@@ -561,14 +557,15 @@ fn home_showcases_real_tools_and_an_experimental_structure() {
         assert!(source.contains(&format!("Route::{route} {{}}")));
     }
     assert!(source.contains("home-protein-canvas"));
-    assert!(source.contains("assets/proteins/1ubq.pdb"));
+    assert!(source.contains("GFP_PDB"));
     assert!(!source.contains("h-[1000px]"));
-    assert!(Path::new("assets/home/ubiquitin-viewer.png").is_file());
+    assert!(source.contains("gfp-viewer.png"));
     assert!(source.contains("CONCEPT PREVIEW"));
     assert!(source.contains("Coming soon"));
     assert!(source.contains("not calculated molecular data"));
-    assert!(source.contains("lysozyme-viewer.png"));
-    assert!(Path::new("assets/proteins/1lyz.pdb").is_file());
+    assert!(source.contains("hemoglobin-viewer.png"));
+    assert!(Path::new("assets/proteins/1ema.pdb").is_file());
+    assert!(Path::new("assets/proteins/4hhb.pdb").is_file());
     for name in [
         "interaction-diagram-concept.png",
         "molecular-utilities-concept.png",

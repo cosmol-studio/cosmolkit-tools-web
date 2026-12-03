@@ -11,7 +11,7 @@ const EXAMPLES: [(&str, &str, &str); 4] = [
     (
         "Caffeine",
         "Cn1c(=O)c2c(ncn2C)n(C)c1=O",
-        "InChI=1S/C8H10N4O2/c1-10-4-9-6(10)11(2)8(14)12(3)7(9)13-5(4)15/h1-3H3",
+        "InChI=1S/C8H10N4O2/c1-10-4-9-6-5(10)7(13)12(3)8(14)11(6)2/h4H,1-3H3",
     ),
     ("Ethanol", "CCO", "InChI=1S/C2H6O/c1-2-3/h3H,2H2,1H3"),
     ("Benzene", "c1ccccc1", "InChI=1S/C6H6/c1-2-4-6-5-3-1/h1-6H"),
@@ -346,11 +346,12 @@ mod tests {
     }
 
     #[test]
-    fn all_smiles_examples_round_trip_through_inchi() {
-        for (name, smiles, _) in EXAMPLES {
+    fn all_inchi_examples_round_trip_in_both_directions() {
+        for (name, smiles, example_inchi) in EXAMPLES {
             let generated = from_smiles(smiles).unwrap_or_else(|error| panic!("{name}: {error}"));
+            assert_eq!(generated.inchi, example_inchi, "{name}");
             let parsed =
-                to_structure(&generated.inchi).unwrap_or_else(|error| panic!("{name}: {error}"));
+                to_structure(example_inchi).unwrap_or_else(|error| panic!("{name}: {error}"));
             assert_eq!(parsed.inchi_key, generated.inchi_key, "{name}");
             assert_eq!(parsed.atom_count, generated.atom_count, "{name}");
             assert_eq!(parsed.bond_count, generated.bond_count, "{name}");

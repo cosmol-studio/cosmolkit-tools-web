@@ -45,20 +45,20 @@ async function assertCentered(page, canvas, label) {
   const errors=[]; page.on('pageerror',e=>errors.push(e.message));
   await page.goto(`${process.env.TEST_BASE_URL || 'http://127.0.0.1:8094'}/protein-viewer`,{waitUntil:'domcontentloaded'});
   const idle = () => page.waitForFunction(() => { const b=[...document.querySelectorAll('button')].find(b=>b.textContent==='Reset view');return b && !b.disabled; });
-  await page.getByText(/1 chains · 46 residues/).waitFor(); await idle();
+  await page.getByText(/1 chains · 226 residues/).waitFor(); await idle();
   await page.getByRole('checkbox', { name: 'Rainbow by residue', exact:true }).waitFor();
   assert.equal(await page.locator('textarea').count(),0);
   assert.equal(await page.getByRole('button', {name:'Lysozyme (1LYZ)', exact:true}).count(), 0);
-  for (const width of [1440, 390]) {
+  for (const width of [1440, 390, 320]) {
    await page.setViewportSize({width, height:1050});
-   const first = await page.getByRole('button', {name:'Crambin (1CRN)', exact:true}).boundingBox();
-   const second = await page.getByRole('button', {name:'Ubiquitin (1UBQ)', exact:true}).boundingBox();
+   const first = await page.getByRole('button', {name:'GFP (1EMA)', exact:true}).boundingBox();
+   const second = await page.getByRole('button', {name:'Hemoglobin (4HHB)', exact:true}).boundingBox();
    assert(Math.abs(first.y - second.y) < 2, 'examples must share one row');
    assert(first.x + first.width <= second.x + 1, 'examples must not overlap');
   }
   await page.setViewportSize({width:1440, height:1050});
-  await page.getByRole('button',{name:'Ubiquitin (1UBQ)',exact:true}).click();
-  await page.getByText(/76 residues/).waitFor(); await idle();
+  await page.getByRole('button',{name:'Hemoglobin (4HHB)',exact:true}).click();
+  await page.getByText(/4 chains · 574 residues/).waitFor(); await idle();
   await page.locator('#protein-id').fill('1lyz');
   await page.locator('#protein-id').press('Enter');
   await page.getByText(/129 residues/).waitFor(); await idle();
@@ -79,10 +79,14 @@ async function assertCentered(page, canvas, label) {
   await page.getByRole('alert').filter({hasText:'Could not read the protein'}).waitFor(); await idle();
   assert(await page.getByText('1LYZ',{exact:true}).isVisible());
   assert(await page.getByRole('status').filter({hasText:'129 residues'}).isVisible());
-  await page.getByRole('button',{name:'Crambin (1CRN)',exact:true}).click();
-  await page.getByText(/46 residues/).waitFor(); await idle();
+  await page.getByRole('button',{name:'GFP (1EMA)',exact:true}).click();
+  await page.getByText(/226 residues/).waitFor(); await idle();
   const canvas=page.locator('#protein-viewer-canvas');
-  const initial=await assertCentered(page, canvas, 'Crambin cartoon');
+  const initial=await assertCentered(page, canvas, 'GFP cartoon');
+  const lighting=page.getByLabel('Lighting', {exact:true});
+  await lighting.selectOption('flat'); await idle();
+  assert(!initial.equals(await assertCentered(page, canvas, 'Flat GFP cartoon')));
+  await lighting.selectOption('soft'); await idle();
   await canvas.hover();
   const scrollBefore = await page.evaluate(() => window.scrollY);
   await page.mouse.wheel(0, 160);
@@ -104,8 +108,8 @@ async function assertCentered(page, canvas, label) {
   const surface = await canvas.screenshot();
   await page.locator('#protein-file').setInputFiles({name:'broken.pdb',mimeType:'text/plain',buffer:Buffer.from('not a structure')});
   await page.getByRole('alert').waitFor(); await idle();
-  assert(await page.getByText('1CRN',{exact:true}).isVisible());
-  assert(await page.getByRole('status').filter({hasText:'46 residues'}).isVisible());
+  assert(await page.getByText('1EMA',{exact:true}).isVisible());
+  assert(await page.getByRole('status').filter({hasText:'226 residues'}).isVisible());
   assert.equal(await page.locator('#protein-style').inputValue(),'sas');
   assert(surface.equals(await canvas.screenshot()),'A failed import must keep the displayed surface');
   await page.getByRole('button', { name: 'Reset view', exact:true }).click(); await idle();
@@ -127,8 +131,8 @@ async function assertCentered(page, canvas, label) {
   await page.screenshot({path:'target/protein-review/mobile.png',fullPage:true});
   await page.getByRole('link',{name:'← All tools'}).click();
   await page.getByRole('link').filter({hasText:'Protein structure viewer'}).click();
-  await page.getByText(/46 residues/).waitFor();
+  await page.getByText(/226 residues/).waitFor();
   assert.deepEqual(errors,[]);
-  console.log('Protein viewer: live PDB downloads, examples, invalid ID/404, uploads, surfaces, color, mobile and remount passed');
+  console.log('Protein viewer: live PDB downloads, examples, invalid ID/404, uploads, surfaces, lighting, color, mobile and remount passed');
  } finally { await browser.close(); }
 })().catch(e=>{console.error(e);process.exitCode=1});

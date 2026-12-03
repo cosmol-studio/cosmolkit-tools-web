@@ -71,6 +71,7 @@ PAGES = {
     "/inchi": "InChI Converter — InChI, InChIKey & Molecular Structure | COSMolKit",
     "/molecular-properties": "Molecular Properties Calculator — MW, TPSA, logP | COSMolKit",
     "/smiles-canonicalizer": "SMILES Canonicalizer — Canonical & Isomeric SMILES | COSMolKit",
+    "/check-pains": "Check PAINS — Screen SMILES for PAINS Alerts | COSMolKit",
     "/ecosystem": "COSMol Ecosystem | Browser-Native Rust Cheminformatics",
     "/blog": "COSMolKit Blog — Rust Cheminformatics Notes",
     "/rust-cheminformatics": "Rust Cheminformatics Beyond RDKit | COSMolKit",
@@ -639,12 +640,14 @@ def main():
                 failures.append(f"{route}: incorrect selected output format")
         if route in ("/", "/tools") and "" in parser.image_sources:
             failures.append(f"{route}: contains an empty image source")
-        if route == "/" and not any(
-            Path(urlparse(source).path).name.startswith("lysozyme-viewer-")
-            and (public_dir / urlparse(source).path.lstrip("/")).is_file()
-            for source in parser.image_sources
-        ):
-            failures.append("/: missing the rendered Molecular Viewer card asset")
+        if route == "/":
+            for name in ("gfp-viewer", "hemoglobin-viewer"):
+                if not any(
+                    Path(urlparse(source).path).name.startswith(f"{name}-")
+                    and (public_dir / urlparse(source).path.lstrip("/")).is_file()
+                    for source in parser.image_sources
+                ):
+                    failures.append(f"/: missing the generated {name} image")
         if route == "/smiles-to-svg" and any(
             source.startswith("data:image/svg+xml") for source in parser.image_sources
         ):

@@ -13,7 +13,7 @@ use crate::{
 };
 
 const VIEWER_IMAGE: Option<Asset> = option_asset!(
-    "/assets/home/lysozyme-viewer.png",
+    "/assets/home/hemoglobin-viewer.png",
     AssetOptions::image()
         .with_jpg()
         .with_size(ImageSize::Manual {
@@ -21,7 +21,7 @@ const VIEWER_IMAGE: Option<Asset> = option_asset!(
             height: 800
         })
 );
-const VIEWER_IMAGE_ALT: &str = "Lysozyme ribbon rendered with COSMol Viewer";
+const VIEWER_IMAGE_ALT: &str = "Hemoglobin ribbons rendered with flat lighting in COSMol Viewer";
 const INTERACTION_IMAGE: Asset = asset!(
     "/assets/home/interaction-diagram-concept.png",
     AssetOptions::image()
@@ -41,7 +41,7 @@ const UTILITIES_IMAGE: Asset = asset!(
         })
 );
 
-const PROTEIN_POSTER: Asset = asset!("/assets/home/ubiquitin-viewer.png");
+const PROTEIN_POSTER: Option<Asset> = option_asset!("/assets/home/gfp-viewer.png");
 const PROTEIN_CANVAS: &str = "home-protein-canvas";
 #[cfg(target_arch = "wasm32")]
 const ROTATION_SPEED: f32 = 12.0;
@@ -240,17 +240,26 @@ fn home_protein_scene(auto_rotate: bool) -> Result<cosmol_viewer::Scene, String>
     use cosmol_viewer::{Cartoon, Scene, Surface};
     use cosmolkit::Protein;
 
-    let protein = Protein::from_pdb(include_str!("../../assets/proteins/1ubq.pdb"))
-        .map_err(|error| error.to_string())?;
-    let mut surface = Surface::default().color("#a2ceff").opacity(0.26);
-    surface.grid_spacing = 0.85;
+    use super::protein_viewer::{GFP_ORIENTATION, GFP_PDB, complete_backbone, set_flat_lighting};
+
+    let protein = Protein::from_pdb(GFP_PDB).map_err(|error| error.to_string())?;
+    let mut surface = Surface::default()
+        .color("#729fdd")
+        .opacity(0.17)
+        .roughness(0.92);
+    surface.grid_spacing = 1.15;
+    let ribbon = Cartoon::default()
+        .color("#77d8d5")
+        .silhouettes("#173554", 1.3);
     let mut scene = Scene::new();
     scene
-        .add((&protein, Cartoon::default().rainbow_residues()))
+        .add((complete_backbone(&protein), ribbon))
         .and_then(|()| scene.add((&protein, surface)))
         .and_then(|()| scene.recenter_on(&protein))
         .map_err(|error| error.to_string())?;
-    scene.set_camera_view(115.0, 22.0, -8.0, 83.0, [0.0; 3], 32.0);
+    let [azimuth, elevation, roll] = GFP_ORIENTATION;
+    scene.set_camera_view(azimuth, elevation, roll, 105.0, [0.0, 1.4, 0.0], 32.0);
+    set_flat_lighting(&mut scene);
     scene.set_transparent_background(true);
     scene.set_zoom_disabled(true);
     scene.set_auto_rotate(auto_rotate, ROTATION_SPEED);
@@ -268,11 +277,11 @@ fn HomeProteinPreview() -> Element {
 
     rsx! {
         figure { class: "m-0 min-w-0",
-            div { class: "relative aspect-[3/2] w-full overflow-hidden",
+            div { class: "relative aspect-[15/11] w-full overflow-hidden",
                 canvas {
                     id: PROTEIN_CANVAS,
                     class: if ready { "absolute inset-0 h-full w-full cursor-grab touch-none active:cursor-grabbing" } else { "invisible absolute inset-0 h-full w-full" },
-                    aria_label: "Interactive 3D structure of ubiquitin shown as a rainbow ribbon and translucent surface. Drag to rotate.",
+                    aria_label: "Interactive 3D structure of green fluorescent protein with a flat-lit teal ribbon, dark outlines and a translucent surface. Drag to rotate.",
                     onmounted: move |_| {
                         #[cfg(target_arch = "wasm32")]
                         spawn(async move {
@@ -294,8 +303,8 @@ fn HomeProteinPreview() -> Element {
                     },
                 }
                 // Keep the offscreen render visible while WebGL starts or is unavailable.
-                if !ready {
-                    img { src: PROTEIN_POSTER, alt: "Ubiquitin with a rainbow ribbon and translucent molecular surface", width: 1200, height: 800, fetchpriority: "high", class: "pointer-events-none absolute inset-0 h-full w-full object-contain" }
+                if let Some(poster) = PROTEIN_POSTER.filter(|_| !ready) {
+                    img { src: poster, alt: "Green fluorescent protein with a flat-lit teal ribbon, dark outlines and a translucent surface", width: 1200, height: 880, fetchpriority: "high", class: "pointer-events-none absolute inset-0 h-full w-full object-contain" }
                 }
             }
         }
@@ -449,7 +458,7 @@ fn PreviewDialog(kind: PreviewKind, onclose: EventHandler<()>) -> Element {
         PreviewKind::Viewer => (
             "VIEWER RENDER",
             VIEWER_IMAGE_ALT,
-            "Lysozyme (PDB 1LYZ), rendered and exported with COSMol Viewer.",
+            "Human hemoglobin (PDB 4HHB), rendered with flat lighting and a different color for each protein chain.",
         ),
         PreviewKind::Interaction => (
             "CONCEPT PREVIEW",

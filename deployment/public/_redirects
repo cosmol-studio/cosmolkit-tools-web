@@ -58,6 +58,7 @@
 /inchi/ /inchi 301
 /molecular-properties/ /molecular-properties 301
 /smiles-canonicalizer/ /smiles-canonicalizer 301
+/check-pains/ /check-pains 301
 /ecosystem/ /ecosystem 301
 /blog/ /blog 301
 /rust-cheminformatics/ /rust-cheminformatics 301

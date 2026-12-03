@@ -1,9 +1,10 @@
-use cosmolkit::Molecule;
+use cosmolkit::{Molecule, PainsMatch};
 use dioxus::prelude::*;
 
 use crate::component::Seo;
 
 const DEFAULT_SMILES: &str = "O=C(C=Cc1ccc(O)cc1)c2ccc(O)cc2";
+const MAX_INPUT_LENGTH: usize = 4096;
 const EXAMPLES: [(&str, &str); 4] = [
     ("Curcumin fragment", DEFAULT_SMILES),
     ("Caffeine", "Cn1c(=O)c2c(ncn2C)n(C)c1=O"),
@@ -12,31 +13,36 @@ const EXAMPLES: [(&str, &str); 4] = [
 ];
 
 #[derive(Clone, PartialEq)]
-struct Preview {
+struct Screening {
     url: String,
     atom_count: usize,
     bond_count: usize,
+    matches: Vec<PainsMatch>,
 }
 
-fn preview_smiles(smiles: &str) -> Result<Preview, String> {
+fn screen_smiles(smiles: &str) -> Result<Screening, String> {
     let smiles = smiles.trim();
     if smiles.is_empty() {
-        return Err("Enter a SMILES string to preview.".to_string());
+        return Err("Enter a SMILES string to screen.".to_string());
     }
-    if smiles.len() > 4096 {
-        return Err("SMILES input is too long (maximum 4096 characters).".to_string());
+    if smiles.len() > MAX_INPUT_LENGTH {
+        return Err(format!(
+            "SMILES input is too long (maximum {MAX_INPUT_LENGTH} characters)."
+        ));
     }
     let molecule = Molecule::from_smiles(smiles)
         .map_err(|error| format!("Could not parse this SMILES: {error}"))?;
-    let atom_count = molecule.num_atoms();
-    let bond_count = molecule.num_bonds();
+    let matches = molecule
+        .pains_matches()
+        .map_err(|error| format!("Could not complete PAINS screening: {error}"))?;
     let svg = molecule
         .to_svg(720, 480)
         .map_err(|error| format!("Could not draw this molecule: {error}"))?;
-    Ok(Preview {
+    Ok(Screening {
         url: svg_data_url(&svg),
-        atom_count,
-        bond_count,
+        atom_count: molecule.num_atoms(),
+        bond_count: molecule.num_bonds(),
+        matches,
     })
 }
 
@@ -59,28 +65,23 @@ fn svg_data_url(svg: &str) -> String {
 #[component]
 pub fn CheckPains() -> Element {
     let mut smiles = use_signal(|| DEFAULT_SMILES.to_string());
-    let mut preview = use_signal(|| preview_smiles(DEFAULT_SMILES));
+    let mut screening = use_signal(|| Some(screen_smiles(DEFAULT_SMILES)));
+    let result = screening.read();
     let cosmolkit_version = super::cosmolkit_display_version();
 
     rsx! {
         Seo {
-            title: "Check PAINS — Implementation Status | COSMolKit",
-            description: "Preview molecular structures for the planned COSMolKit PAINS workflow. Rust cheminformatics screening stays disabled until validated core support is available.",
+            title: "Check PAINS — Screen SMILES for PAINS Alerts | COSMolKit",
+            description: "Screen SMILES against the PAINS A, B and C catalogs directly in your browser. See matched rules, catalog families, and atom indices.",
             canonical: "https://tools.cosmol.org/check-pains",
         }
         div { class: "min-h-screen uu-backdrop m-0 pt-[74px]",
             main { class: "mx-auto w-full max-w-6xl px-0 py-5 font-sans text-[#e8edf5] max-[800px]:px-3.5 max-[800px]:pb-[30px]",
                 section {
-                    div { class: "mb-6 flex items-end justify-between gap-8 max-[800px]:flex-col max-[800px]:items-start max-[800px]:gap-4",
-                        div {
-                            Link { class: "text-[13px] font-semibold text-[#7ab5ff] no-underline hover:text-[#b4d6ff]", to: crate::route::Route::ToolDirectory {}, "Back to tools" }
-                            h1 { class: "mb-1.5 mt-2.5 text-[32px] leading-[1.2] font-bold text-slate-50 max-[800px]:text-[27px]", "Check PAINS" }
-                            p { class: "m-0 max-w-[680px] text-[15px] leading-[1.6] text-[#9caabd]", "Prepare molecules for pan-assay interference pattern screening." }
-                        }
-                        div { class: "inline-flex shrink-0 items-center gap-2 rounded-md border border-[#5d5132] bg-[#282315] px-[11px] py-2 text-xs font-semibold text-[#d9bd72]",
-                            span { class: "h-[7px] w-[7px] rounded-full bg-[#d2a93f]" }
-                            "COSMolKit {cosmolkit_version} / Core support pending"
-                        }
+                    div { class: "mb-6",
+                        Link { class: "text-[13px] font-semibold text-[#7ab5ff] no-underline hover:text-[#b4d6ff]", to: crate::route::Route::ToolDirectory {}, "Back to tools" }
+                        h1 { class: "mb-1.5 mt-2.5 text-[32px] leading-[1.2] font-bold text-slate-50 max-[800px]:text-[27px]", "Check PAINS" }
+                        p { class: "m-0 max-w-[680px] text-[15px] leading-[1.6] text-[#9caabd]", "Screen a SMILES structure for pan-assay interference patterns in the PAINS A, B and C catalogs." }
                     }
 
                     div { class: "grid min-h-[650px] grid-cols-[340px_minmax(0,1fr)] overflow-hidden rounded-lg border border-[#213147] bg-[#0c1727] shadow-[0_20px_55px_rgba(0,0,0,0.24)] max-[800px]:grid-cols-1",
@@ -88,58 +89,93 @@ pub fn CheckPains() -> Element {
                             div { class: "mb-6",
                                 div { class: "flex items-center justify-between",
                                     label { class: "mb-[9px] block text-[13px] font-bold text-[#dce5f0]", r#for: "pains-smiles-input", "SMILES" }
-                                    span { class: "text-[11px] text-[#6f8095]", "{smiles().len()} / 4096" }
+                                    span { class: "text-[11px] text-[#6f8095]", "{smiles().len()} / {MAX_INPUT_LENGTH}" }
                                 }
-                                textarea { id: "pains-smiles-input", class: "block min-h-[150px] w-full resize-y rounded-md border border-[#2a3b52] bg-[#07111f] px-3.5 py-[13px] font-mono text-[13px] leading-[1.65] text-[#eaf1fa] outline-none hover:border-[#438ee9] focus:border-[#438ee9] focus:ring-[3px] focus:ring-[#3082ff1f]", value: "{smiles}", maxlength: 4096, spellcheck: false, oninput: move |event| smiles.set(event.value()) }
+                                textarea { id: "pains-smiles-input", class: "block min-h-[150px] w-full resize-y rounded-md border border-[#2a3b52] bg-[#07111f] px-3.5 py-[13px] font-mono text-[13px] leading-[1.65] text-[#eaf1fa] outline-none hover:border-[#438ee9] focus:border-[#438ee9] focus:ring-[3px] focus:ring-[#3082ff1f]", value: "{smiles}", maxlength: MAX_INPUT_LENGTH, spellcheck: false,
+                                    oninput: move |event| {
+                                        smiles.set(event.value());
+                                        screening.set(None);
+                                    }
+                                }
                             }
                             div { class: "mb-6",
                                 label { class: "mb-[9px] block text-[13px] font-bold text-[#dce5f0]", "Examples" }
                                 div { class: "flex flex-wrap gap-[7px]",
                                     for (name, value) in EXAMPLES {
-                                        button { r#type: "button", class: "cursor-pointer rounded-[5px] border border-[#2b3d54] bg-[#101e30] px-[9px] py-1.5 text-xs text-[#adbbcc] hover:border-[#438ee9] hover:text-[#eaf3ff]", onclick: move |_| { smiles.set(value.to_string()); preview.set(preview_smiles(value)); }, "{name}" }
+                                        button { r#type: "button", class: "cursor-pointer rounded-[5px] border border-[#2b3d54] bg-[#101e30] px-[9px] py-1.5 text-xs text-[#adbbcc] hover:border-[#438ee9] hover:text-[#eaf3ff]",
+                                            onclick: move |_| {
+                                                smiles.set(value.to_string());
+                                                screening.set(Some(screen_smiles(value)));
+                                            },
+                                            "{name}"
+                                        }
                                     }
                                 }
                             }
-                            button { r#type: "button", class: "mb-3 h-[42px] w-full cursor-pointer rounded-md border border-[#30435b] bg-[#101e30] text-[13px] font-bold text-[#d5e2f1] hover:border-[#438ee9] hover:text-white", onclick: move |_| preview.set(preview_smiles(&smiles())), "Preview molecule" }
-                            button { r#type: "button", class: "h-[42px] w-full cursor-not-allowed rounded-md border border-[#554a2e] bg-[#282315] text-[13px] font-bold text-[#8f8057] opacity-75", disabled: true, title: "PAINS matching is not available in COSMolKit Core {cosmolkit_version}", "Check PAINS" }
-                            p { class: "mb-0 mt-[13px] text-center text-[11px] leading-5 text-[#8d805f]", "Screening remains disabled until COSMolKit Core provides a validated PAINS matcher." }
+                            button { r#type: "button", class: "h-[42px] w-full cursor-pointer rounded-md border border-[#398cf6] bg-[#267de8] text-[13px] font-bold text-white hover:bg-[#358bf3]", onclick: move |_| screening.set(Some(screen_smiles(&smiles()))), "Check PAINS" }
+                            p { class: "mb-0 mt-[13px] text-center text-[11px] leading-5 text-[#718299]", "Runs locally in your browser with COSMolKit {cosmolkit_version}." }
                         }
 
-                        section { class: "grid min-w-0 grid-rows-[auto_1fr_auto] bg-[#111c2c]",
+                        section { class: "flex min-w-0 flex-col bg-[#111c2c]",
                             div { class: "flex min-h-16 items-center justify-between gap-5 border-b border-[#213147] px-[18px] py-3",
                                 div {
                                     h2 { class: "mb-[3px] mt-0 text-sm font-bold text-[#eef4fb]", "Molecule preview" }
-                                    if let Ok(molecule) = &*preview.read() { span { class: "text-[11px] text-[#718299]", "{molecule.atom_count} atoms  /  {molecule.bond_count} bonds" } }
-                                }
-                                span { class: "rounded-[5px] border border-[#5d5132] bg-[#282315] px-2 py-1 text-[10px] font-bold text-[#d9bd72]", "NOT AVAILABLE" }
-                            }
-                            div { id: "pains-preview-stage", class: "grid min-h-[500px] place-items-center bg-[#e9eef4] p-6 max-[800px]:min-h-[420px] max-[800px]:p-3",
-                                match &*preview.read() {
-                                    Ok(molecule) => rsx! { div { class: "grid h-full min-h-[440px] w-full place-items-center overflow-hidden border border-[#d5dde7] bg-white max-[800px]:min-h-[360px]", img { class: "block h-full max-h-full w-full object-contain", src: molecule.url.clone(), alt: "Molecule prepared for PAINS screening" } } },
-                                    Err(error) => rsx! { div { class: "max-w-[460px] text-center", div { class: "mx-auto mb-3 grid h-11 w-11 place-items-center rounded-full border border-[#e6a9a9] bg-[#fff5f5] text-lg font-bold text-[#c83e3e]", "!" } h3 { class: "mb-2 mt-0 text-base font-bold text-[#172234]", "Unable to preview" } p { class: "m-0 text-[13px] leading-6 text-[#68778a]", "{error}" } } },
+                                    if let Some(Ok(molecule)) = &*result {
+                                        span { class: "text-[11px] text-[#718299]", "{molecule.atom_count} atoms  /  {molecule.bond_count} bonds" }
+                                    }
                                 }
                             }
-                            div { class: "border-t border-[#5d5132] bg-[#211d14] px-5 py-4",
-                                div { class: "flex items-start gap-3",
-                                    span { class: "mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-full border border-[#806c37] text-xs font-bold text-[#d9bd72]", "i" }
-                                    div { h3 { class: "m-0 text-[13px] font-bold text-[#ead69d]", "Not yet supported by COSMolKit Core" } p { class: "mb-0 mt-1 text-xs leading-5 text-[#a99b76]", "This page does not classify the molecule or return a synthetic result. The input and preview workflow is ready for the validated Core implementation." } }
+                            if let Some(Ok(molecule)) = &*result {
+                                div { id: "pains-results", class: "border-b border-[#213147] px-5 py-4",
+                                    if molecule.matches.is_empty() {
+                                        p { role: "status", class: "m-0 text-sm font-bold text-[#8ee0c4]", "No PAINS matches" }
+                                    } else {
+                                        p { role: "status", class: "m-0 text-sm font-bold text-[#ead69d]",
+                                            if molecule.matches.len() == 1 {
+                                                "1 PAINS match"
+                                            } else {
+                                                "{molecule.matches.len()} PAINS matches"
+                                            }
+                                        }
+                                        ul { class: "mb-0 mt-3 space-y-2 p-0",
+                                            for hit in &molecule.matches {
+                                                li { class: "list-none rounded-md border border-[#30435b] px-3 py-2 text-xs leading-5 text-[#b9c8da]",
+                                                    p { class: "m-0 break-all font-mono font-semibold text-[#eef4fb]", "{hit.name()}" }
+                                                    p { class: "m-0",
+                                                        "PAINS {hit.family():?}, atom indices (0-based) "
+                                                        {hit.atom_mapping().iter().map(usize::to_string).collect::<Vec<_>>().join(", ")}
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            div { id: "pains-preview-stage", class: "grid min-h-[500px] flex-1 place-items-center bg-[#e9eef4] p-6 max-[800px]:min-h-[420px] max-[800px]:p-3",
+                                match &*result {
+                                    Some(Ok(molecule)) => rsx! {
+                                        div { class: "grid h-full min-h-[440px] w-full place-items-center overflow-hidden border border-[#d5dde7] bg-white max-[800px]:min-h-[360px]",
+                                            img { class: "block h-full max-h-full w-full object-contain", src: molecule.url.clone(), alt: "Molecule prepared for PAINS screening" }
+                                        }
+                                    },
+                                    Some(Err(error)) => rsx! {
+                                        div { role: "alert", class: "max-w-[460px] text-center",
+                                            h3 { class: "mb-2 mt-0 text-base font-bold text-[#172234]", "Unable to screen" }
+                                            p { class: "m-0 text-[13px] leading-6 text-[#68778a]", "{error}" }
+                                        }
+                                    },
+                                    None => rsx! {
+                                        p { class: "m-0 text-center text-sm text-[#52647a]", "Run the check to see results for the current SMILES." }
+                                    },
                                 }
                             }
                         }
                     }
                 }
 
-                section { class: "mt-10 grid grid-cols-[minmax(0,1fr)_300px] gap-8 border-t border-[#213147] pt-8 max-[800px]:grid-cols-1",
-                    div {
-                        span { class: "text-xs font-bold text-[#4b96ff]", "IMPLEMENTATION STATUS" }
-                        h2 { class: "mb-2 mt-2 text-xl font-bold text-white", "Waiting for a validated Core matcher" }
-                        p { class: "m-0 max-w-[700px] text-sm leading-6 text-[#9caabd]", "PAINS screening depends on a curated SMARTS catalog, matching semantics, and reproducible validation. It will be enabled here only after that behavior is part of COSMolKit Core." }
-                    }
-                    div { class: "border-l-2 border-[#d2a93f] pl-4",
-                        span { class: "block text-[11px] font-bold text-[#8d805f]", "CURRENT CORE" }
-                        code { class: "mt-2 block font-mono text-[13px] text-[#dce5f0]", "cosmolkit == {cosmolkit_version}" }
-                        p { class: "mb-0 mt-2 text-xs leading-5 text-[#718299]", "No PAINS API exposed" }
-                    }
+                section { class: "mt-10 border-t border-white/8 pt-8",
+                    h2 { class: "mb-2 mt-2 text-xl font-bold text-white", "How PAINS screening works" }
+                    p { class: "m-0 max-w-[700px] text-sm leading-6 text-[#9caabd]", "COSMolKit evaluates PAINS SMARTS rules against the molecular graph. Each result lists the rule, its catalog family, and the target atom indices for its first match." }
                 }
             }
         }
@@ -151,15 +187,28 @@ mod tests {
     use super::*;
 
     #[test]
-    fn preview_uses_cosmolkit_parser_and_svg_renderer() {
-        let preview = preview_smiles("c1ccccc1").unwrap();
-        assert_eq!(preview.atom_count, 6);
-        assert_eq!(preview.bond_count, 6);
-        assert!(preview.url.starts_with("data:image/svg+xml"));
+    fn caffeine_has_no_pains_matches_and_renders_svg() {
+        let result = screen_smiles(EXAMPLES[1].1).unwrap();
+        assert!(result.matches.is_empty());
+        assert!(result.url.starts_with("data:image/svg+xml"));
     }
 
     #[test]
-    fn preview_rejects_invalid_smiles() {
-        assert!(preview_smiles("C(").is_err());
+    fn rhodanine_matches_a_family_b_rule() {
+        let result = screen_smiles(EXAMPLES[3].1).unwrap();
+        assert_eq!(result.matches.len(), 1);
+        let hit = &result.matches[0];
+        assert_eq!(hit.family(), cosmolkit::PainsFamily::B);
+        assert_eq!(hit.name(), "rhod_sat_A(33)");
+        assert!(
+            hit.atom_mapping()
+                .iter()
+                .all(|&index| index < result.atom_count)
+        );
+    }
+
+    #[test]
+    fn screening_rejects_invalid_smiles() {
+        assert!(screen_smiles("C(").is_err());
     }
 }

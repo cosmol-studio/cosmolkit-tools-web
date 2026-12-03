@@ -10,14 +10,16 @@ Install the WebAssembly target and Dioxus CLI, then start the browser developmen
 rustup target add wasm32-unknown-unknown
 cargo install dioxus-cli --version 0.8.0-alpha.3 --locked
 python -m pip install cosmolkit==0.6.5 cosmol-viewer==0.6.5
-python scripts/render_lysozyme.py
+python scripts/render_home_proteins.py
 dx serve --web
 ```
 
-The Molecular Viewer card is rendered from [RCSB PDB entry 1LYZ](https://www.rcsb.org/structure/1LYZ).
-The script writes `assets/home/lysozyme-viewer.png` for Dioxus to package. On headless Linux,
-run it with `LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a python scripts/render_lysozyme.py`.
-CI renders the card before building the site.
+The homepage uses [GFP (1EMA)](https://www.rcsb.org/structure/1EMA) for the live preview
+and [human hemoglobin (4HHB)](https://www.rcsb.org/structure/4HHB) for the Molecular Viewer card.
+The script writes `assets/home/gfp-viewer.png` and `assets/home/hemoglobin-viewer.png` for
+Dioxus to package. On headless Linux, run it with
+`LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a python scripts/render_home_proteins.py`.
+CI renders both images before building the site.
 
 Normal `dx serve --web` development builds only the browser client. To test route-level WASM chunks locally, first install the patched CLI described below, then enable the production splitting feature:
 
@@ -62,20 +64,16 @@ It defaults to `http://127.0.0.1:8094` and accepts `TEST_BASE_URL`,
 file to also exercise mmCIF upload. Screenshots go to `target/protein-review`.
 The bundled crambin example is the public RCSB PDB entry 1CRN.
 
-The home preview and its transparent poster `assets/home/ubiquitin-viewer.png` both render
-the bundled [ubiquitin coordinates from RCSB PDB](https://www.rcsb.org/structure/1UBQ)
-(`assets/proteins/1ubq.pdb`) with COSMol Viewer.
-To regenerate the poster with the Viewer Python bindings, load the PDB with
-`cosmolkit.Protein.from_pdb` and add the protein with both `Cartoon().rainbow_residues()`
-and `Surface().configure(grid_spacing=0.85).color("#a2ceff").opacity(0.26)`.
-Center with `scene.recenter_on(protein)`, apply the camera from `home_protein_scene`
-in `src/page/home.rs`, and save a 1200×800 image with a transparent background.
+The live GFP preview and its transparent poster use flat lighting, a teal ribbon with
+dark outlines, a translucent surface and the same initial camera. The hemoglobin card
+also uses flat lighting, with a color for each chain. The Protein Structure Viewer
+offers Soft and Flat lighting.
 
 The Python example regression script checks the COSMolKit package version, every Format Converter input/output combination, and the examples for SMILES to SVG, molecular properties, and SMILES canonicalization. Run it with the repository's `COS` Conda environment:
 
 ```powershell
 conda activate COS
-python -m pip install cosmolkit==0.6.4
+python -m pip install cosmolkit==0.6.5
 $env:COSMOLKIT_PYTHON_FIXTURES = 'target/python-examples.json'
 cargo test --locked export_python_examples
 python scripts/test_python_examples.py

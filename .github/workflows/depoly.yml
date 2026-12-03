@@ -66,14 +66,14 @@ jobs:
         with:
           python-version: '3.12'
 
-      - name: Render the Molecular Viewer card
+      - name: Render the homepage protein images
         env:
           LIBGL_ALWAYS_SOFTWARE: '1'
         run: |
           sudo apt-get update
           sudo apt-get install -y libgl1-mesa-dri libegl1 libglx-mesa0 libxkbcommon-x11-0 xvfb
           python -m pip install cosmolkit==0.6.5 cosmol-viewer==0.6.5
-          xvfb-run -a python scripts/render_lysozyme.py
+          xvfb-run -a python scripts/render_home_proteins.py
 
       - name: Dioxus Build
         run: |

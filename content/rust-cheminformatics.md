@@ -646,6 +646,8 @@ COSMolKit exposes this through `MoleculeBatch`.
 For example:
 
 ```python
+from cosmolkit import MoleculeBatch
+
 batch = MoleculeBatch.from_smiles_list(
     ["CCO", "c1ccccc1", "not-smiles"],
     errors="keep",
@@ -657,8 +659,8 @@ prepared = (
     .with_2d_coordinates(errors="keep")
 )
 
-print(prepared.valid_mask())
-print(prepared.errors())
+print(prepared.valid_mask)
+print(prepared.errors)
 ```
 
 The important abstraction is not merely multiple threads.

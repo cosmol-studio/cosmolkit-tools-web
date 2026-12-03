@@ -48,6 +48,7 @@ async function waitForProteinFrame(page, canvas) {
     }
     const canvas = page.locator('#home-protein-canvas');
     await canvas.waitFor({ state: 'visible' });
+    assert.match(await canvas.getAttribute('aria-label'), /green fluorescent protein with a flat-lit teal ribbon, dark outlines/);
     const preview = canvas.locator('xpath=../..');
     assert.equal(await preview.locator('button, a, figcaption').count(), 0);
     assert.equal(await page.getByText('For developers', { exact: true }).count(), 0);
@@ -66,8 +67,9 @@ async function waitForProteinFrame(page, canvas) {
     assert.deepEqual(await featured.getByRole('heading', { level: 3 }).allTextContents(), [
       'Molecular Viewer', 'Molecular Utilities', 'Protein-Ligand Interactions',
     ]);
-    const viewerImage = featured.getByAltText('Lysozyme ribbon rendered with COSMol Viewer');
-    assert.match(await viewerImage.getAttribute('src'), /lysozyme-viewer/);
+    const viewerImageAlt = 'Hemoglobin ribbons rendered with flat lighting in COSMol Viewer';
+    const viewerImage = featured.getByAltText(viewerImageAlt);
+    assert.match(await viewerImage.getAttribute('src'), /hemoglobin-viewer/);
     const interactionCard = featured.getByRole('article').filter({ hasText: 'Protein-Ligand Interactions' });
     assert.equal(await interactionCard.getByText('Coming soon', { exact: true }).count(), 1);
     for (const image of await featured.locator('img').all()) {
@@ -143,7 +145,7 @@ async function waitForProteinFrame(page, canvas) {
 
     await page.locator('#featured-applications').getByRole('button', { name: 'Preview Molecular Viewer', exact: true }).click();
     await dialog.waitFor({ state: 'visible' });
-    assert.equal(await dialog.getByAltText('Lysozyme ribbon rendered with COSMol Viewer').getAttribute('src'), await viewerImage.getAttribute('src'));
+    assert.equal(await dialog.getByAltText(viewerImageAlt).getAttribute('src'), await viewerImage.getAttribute('src'));
     await page.setViewportSize({ width: 390, height: 844 });
     assert(await dialog.evaluate(element => element.getBoundingClientRect().width <= innerWidth));
     await page.screenshot({ path: `${directory}/home-preview-mobile.png` });
